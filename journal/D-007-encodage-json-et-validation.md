@@ -96,3 +96,7 @@ Réponses des autres groupes : *à remplir le jour de J4.*
 - 2026-11-21 — proposée.
 - 2026-11-21 — adoptée.
 - 2026-11-21 — ajout des questions à confronter à J4 (T11).
+- 2026-12-22 — précisée par Farid GOUIRAH, sans changer la décision : le `proto` d'`OPEN` est lu en `i64`, pour la
+  raison déjà donnée pour `budget`. Il était lu en `u32`, si bien qu'un `{"proto": -1}` donnait `bad_frame` (erreur de
+  JSON) alors que K.8 réserve `bad_proto` à une « version de protocole non gérée ». Un `proto` qui n'est pas un entier
+  (`"1"`, `1.5`, absent, ou au-delà de `i64`) reste un `bad_frame`. Trouvé en relisant le code, pas par un test.
