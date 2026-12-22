@@ -85,6 +85,31 @@ palestre corpus corpus --server 127.0.0.1:9000
 
 On attend encore `65/65 cas conformes`. Pour tester le serveur d'un autre groupe, il suffit de changer l'adresse.
 
+### `palestre exec --in --out` : la forme fichiers, et le client du sujet
+
+La seconde forme de l'annexe K (K.0, D-017) sert une seule connexion à travers deux fichiers ou tubes nommés, une
+ligne `NOM JSON` par message, puis le processus se termine :
+
+```bash
+printf 'OPEN {"proto":1}\n' > in.txt
+palestre exec --in in.txt --out out.txt
+cat out.txt
+```
+
+```
+READY {"proto":1,"spec":"PBC1","spec_version":"1.9.0","sessions_max":16}
+```
+
+Le script du sujet lance notre binaire sous l'une ou l'autre forme, joue le client et compare avec `expected.json`
+(Python 3.11 au moins) :
+
+```bash
+python3 scripts/demo-exec.py --mode tcp  --palestre target/release/palestre check corpus/
+python3 scripts/demo-exec.py --mode fifo --palestre target/release/palestre check corpus/
+```
+
+On attend `65/65 conform` dans les deux cas. La CI lance ces deux commandes à chaque pull request.
+
 ### `palestre asm` et `palestre disasm` : l'assembleur
 
 ```bash
@@ -171,7 +196,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 270 tests, dont 13 propriétés proptest
+cargo test --workspace                          # 292 tests, dont 13 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 

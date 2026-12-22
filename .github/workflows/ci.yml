@@ -14,10 +14,11 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      - name: corpus public rejoué par le client du sujet (TCP)
+      - name: corpus public rejoué par le client du sujet (TCP, puis tubes nommés)
         run: |
           cargo build --release
           python3 scripts/demo-exec.py --mode tcp --palestre target/release/palestre check corpus/
+          python3 scripts/demo-exec.py --mode fifo --palestre target/release/palestre check corpus/
       - name: aucun async, aucun runtime asynchrone
         run: |
           if grep -rnE '\basync (fn|move|\{)|\.await\b' --include='*.rs' crates/; then

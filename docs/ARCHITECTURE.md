@@ -26,7 +26,7 @@ schéma montre les principales, le tableau les donne toutes :
 | `pbc`      | —                 | le format : chargement d'un `.pbc` (annexe A), table des opcodes et décodage (B.7), les 16 fautes |
 | `vm`       | `pbc`             | la machine : cycle de B.2, gaz, pile, mémoire de 256 cases, rappels rendus comme des jetons (`Step`) |
 | `asm`      | `pbc`             | l'assembleur et le désassembleur (D-009)                                                |
-| `exec`     | `pbc`, `vm`       | l'annexe K : trames (K.2), messages JSON, serveur séquentiel, client                    |
+| `exec`     | `pbc`, `vm`       | l'annexe K : trames et lignes de texte (K.2, D-017), messages JSON, serveur, client     |
 | `corpus`   | `pbc`, `vm`, `exec` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur       |
 | `arena`    | `pbc`, `vm`       | le match : carte, déroulement d'un tour (E.2), capteurs, actions, journal du match       |
 | `verify`   | `pbc`, `vm`       | le vérificateur statique : tous les états abstraits atteignables, avant toute exécution (D-014) |
@@ -34,16 +34,17 @@ schéma montre les principales, le tableau les donne toutes :
 | `palestre` | toutes            | le binaire : `exec`, `corpus`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`     |
 
 `pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Seul `exec`
-ouvre des sockets, et la seule source d'aléa est le `SplitMix64` de l'arène, tiré d'une graine explicite (D-010).
+ouvre des sockets et les deux fichiers de `--in`/`--out`, et la seule source d'aléa est le `SplitMix64` de l'arène, tiré d'une graine explicite (D-010).
 
 ## Le trajet d'un `EXEC`
 
 Un client a déjà ouvert la connexion (`OPEN`, `READY`) et soumis son programme (`SUBMIT`, `SESSION`). Il envoie
 maintenant `EXEC`.
 
-1. **La trame.** `exec::server::serve` accepte les connexions une par une, et `handle_connection` crée la
-   `Connection` qui garde les sessions. Dans `Connection::run`, `receive` appelle `frame::read_frame` avec la borne
-   `CLIENT_MAX_LEN` : un type inconnu ou une longueur hors borne donne `bad_frame` avant toute lecture du contenu
+1. **La trame.** `exec::server::serve` accepte les connexions une par une, et `handle_connection` enveloppe le flux
+   dans un `BinaryChannel` avant d'appeler `handle_channel`, qui crée la `Connection` et ses sessions. Dans
+   `Connection::run`, `receive` appelle `Channel::recv` : en binaire, c'est `frame::read_frame` avec la borne
+   `CLIENT_MAX_LEN`, et un type inconnu ou une longueur hors borne donne `bad_frame` avant toute lecture du contenu
    (K.2).
 2. **Le message.** `Connection::exec` décode le JSON en `message::Exec` (`parse`, sinon `bad_frame`), puis vérifie dans
    l'ordre de D-007 : l'identifiant de session (`valid_session_id`), les 256 cases de `mem` (`bad_memory`), le budget
@@ -64,6 +65,12 @@ maintenant `EXEC`.
 Le jeton impose l'ordre du protocole par les types (D-004) : `answer` consomme le jeton, donc on ne peut ni répondre
 deux fois au même rappel, ni relancer la machine sans répondre. Le programme n'est jamais copié : `Machine<'p>`
 l'emprunte à la session pendant toute l'exécution.
+
+La forme `palestre exec --in <in> --out <out>` suit le même trajet (D-017). `server::serve_files` ouvre `<in>` puis
+`<out>`, et donne à `handle_channel` un `TextChannel` (`crates/exec/src/text.rs`) à la place du `BinaryChannel` :
+`recv` lit une ligne `NOM JSON` bornée et rend le même `Frame`, les octets du `SUBMIT` déjà sortis de l'hexadécimal.
+À partir de l'étape 2, plus rien ne distingue les deux formes : la machine d'états ne connaît que le trait `Channel`
+(`crates/exec/src/channel.rs`).
 
 Le même mécanisme sert hors du réseau. `vm::run_with` (`crates/vm/src/env.rs`) pilote une machine avec un `Env` qui
 répond toujours tout de suite : l'arène (`TurnEnv`, dans `arena::Arena::play_turn`), le rejeu du corpus

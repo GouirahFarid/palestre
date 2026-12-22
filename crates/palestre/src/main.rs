@@ -16,7 +16,7 @@ use asm::AsmError;
 use clap::{ArgAction, Parser, Subcommand};
 use corpus::{Backend, Call, InProcess, Remote, check_case, load_corpus};
 use exec::message::ResultMsg;
-use exec::server::{ServerConfig, serve, serve_concurrent};
+use exec::server::{ConnectionEnd, ServerConfig, serve, serve_concurrent, serve_files};
 use pbc::Program;
 use verify::Limits;
 use vm::{MEM_SIZE, Machine, run_with};
@@ -39,18 +39,25 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Sert le protocole d'exécution distante (annexe K) : une connexion après l'autre, ou toutes à la fois.
+    /// Sert le protocole de l'annexe K, sous l'une de ses deux formes (K.0) : `--listen` en TCP et en trames
+    /// binaires, ou `--in` et `--out` à travers deux fichiers, une ligne de texte par message (D-017).
     Exec {
         /// Adresse d'écoute, par exemple 127.0.0.1:9000 (port 0 : un port libre choisi par le système).
-        #[arg(long)]
-        listen: String,
-        /// Sert les connexions en même temps, un thread par connexion (D-013).
-        #[arg(long)]
+        #[arg(long, required_unless_present = "input", conflicts_with = "input")]
+        listen: Option<String>,
+        /// Fichier ou tube nommé d'où lire les messages du client ; ouvert en premier (K.0).
+        #[arg(long = "in", value_name = "CHEMIN", requires = "output")]
+        input: Option<PathBuf>,
+        /// Fichier ou tube nommé où écrire les messages du serveur ; ouvert après `--in`, sans troncature.
+        #[arg(long = "out", value_name = "CHEMIN", requires = "input")]
+        output: Option<PathBuf>,
+        /// Sert les connexions TCP en même temps, un thread par connexion (D-013).
+        #[arg(long, conflicts_with = "input")]
         concurrent: bool,
         /// Nombre de sessions qu'une connexion peut ouvrir, annoncé dans READY.
         #[arg(long, default_value_t = 16)]
         sessions_max: u32,
-        /// Secondes d'attente d'un client muet avant de le déconnecter ; 0 pour attendre sans limite.
+        /// Secondes d'attente d'un client TCP muet avant de le déconnecter ; 0 pour attendre sans limite.
         #[arg(long, default_value_t = 30)]
         read_timeout: u64,
     },
@@ -140,17 +147,26 @@ fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Exec {
             listen,
+            input,
+            output,
             concurrent,
             sessions_max,
             read_timeout,
-        } => exec(
-            &listen,
-            concurrent,
-            &ServerConfig {
+        } => {
+            let config = ServerConfig {
                 sessions_max,
                 read_timeout: (read_timeout > 0).then(|| Duration::from_secs(read_timeout)),
-            },
-        ),
+            };
+            // clap garantit l'une des deux formes : `--listen`, ou `--in` avec `--out`.
+            match (listen, input, output) {
+                (_, Some(input), Some(output)) => exec_files(&input, &output, &config),
+                (Some(listen), _, _) => exec(&listen, concurrent, &config),
+                _ => {
+                    eprintln!("palestre exec : il faut --listen, ou --in et --out");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Corpus { dir, server } => corpus(&dir, server.as_deref()),
         Command::Asm { input, output } => asm(&input, &output),
         Command::Disasm { input } => disasm(&input),
@@ -402,6 +418,28 @@ fn corpus(dir: &Path, server: Option<&str>) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+/// La forme fichiers (K.0) : une connexion, puis le processus se termine. Le code de sortie vaut 0 quand la connexion
+/// s'est finie par la fin du flux ou par une `ERROR` envoyée, 1 si un fichier ne s'ouvre pas ou si une écriture échoue.
+fn exec_files(input: &Path, output: &Path, config: &ServerConfig) -> ExitCode {
+    match serve_files(input, output, config) {
+        Ok(end) => {
+            eprintln!("palestre exec : {end}");
+            match end {
+                ConnectionEnd::Closed | ConnectionEnd::Refused(_) => ExitCode::SUCCESS,
+                ConnectionEnd::Io(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(error) => {
+            eprintln!(
+                "palestre exec : impossible d'ouvrir {} ou {} : {error}",
+                input.display(),
+                output.display()
+            );
+            ExitCode::FAILURE
+        }
     }
 }
 

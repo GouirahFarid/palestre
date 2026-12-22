@@ -27,7 +27,7 @@ pub enum FrameType {
 }
 
 impl FrameType {
-    const ALL: [FrameType; 13] = [
+    pub const ALL: [FrameType; 13] = [
         FrameType::Open,
         FrameType::Ready,
         FrameType::Submit,
@@ -51,6 +51,32 @@ impl FrameType {
     pub fn byte(self) -> u8 {
         self as u8
     }
+
+    /// Le nom du message dans la table de K.3, tel qu'il ouvre une ligne du codage texte (K.2).
+    pub fn name(self) -> &'static str {
+        match self {
+            FrameType::Open => "OPEN",
+            FrameType::Ready => "READY",
+            FrameType::Submit => "SUBMIT",
+            FrameType::Session => "SESSION",
+            FrameType::Exec => "EXEC",
+            FrameType::Sense => "SENSE",
+            FrameType::Sensed => "SENSED",
+            FrameType::Act => "ACT",
+            FrameType::Acted => "ACTED",
+            FrameType::Rand => "RAND",
+            FrameType::Drew => "DREW",
+            FrameType::Result => "RESULT",
+            FrameType::Error => "ERROR",
+        }
+    }
+
+    /// Inverse de `name`, comparé octet pour octet : `open` n'est pas `OPEN` (K.2).
+    pub fn from_name(name: &[u8]) -> Option<FrameType> {
+        FrameType::ALL
+            .into_iter()
+            .find(|kind| kind.name().as_bytes() == name)
+    }
 }
 
 /// Une trame lue : son type et sa charge utile.
@@ -69,6 +95,12 @@ pub enum FrameError {
     UnknownType(u8),
     #[error("longueur {len} au-delà de la borne {max}")]
     TooLong { len: u32, max: u32 },
+    /// Codage texte : aucun saut de ligne dans les `max` premiers octets (K.2).
+    #[error("ligne de plus de {max} octets")]
+    LineTooLong { max: usize },
+    /// Codage texte : une ligne qui n'a pas la forme `NOM JSON`, ou un `SUBMIT` qui n'est pas de l'hexadécimal (K.2).
+    #[error("ligne mal formée : {0}")]
+    Malformed(&'static str),
     /// Toute autre erreur d'entrée-sortie, dont un délai de lecture dépassé.
     #[error(transparent)]
     Io(#[from] io::Error),
