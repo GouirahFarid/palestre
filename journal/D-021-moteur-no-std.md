@@ -87,6 +87,34 @@ Trois limites, à écrire ici et dans la documentation :
   entière, `budget × 8` octets, soit 512 Ko pour un budget de 65 535 : c'est le premier endroit qui casserait ;
 - le portage WebAssembly n'est pas fait (option E).
 
+L'assistant a ensuite fait le changement. Il tient en peu de lignes : `#![no_std]` et `extern crate alloc` dans les
+deux `lib.rs`, quatre `use alloc::vec::Vec`, `std::fmt` et `std::num` remplacés par `core`, `thiserror` sans ses
+fonctions par défaut dans le `Cargo.toml` du workspace et `features = ["std"]` dans cinq crates (`agon`, `arena`, `asm`,
+`corpus`, `exec`). Aucune ligne de logique n'a changé. Aucun écart à la proposition.
+
+Ce que l'assistant a lancé, et ses résultats :
+
+- `cargo build -p pbc -p vm --target thumbv7m-none-eabi` réussit, avec la chaîne stable et avec Rust 1.85 ;
+- `cargo tree -p vm --target thumbv7m-none-eabi` : `vm` dépend de `pbc`, qui dépend de `thiserror`, et rien d'autre
+  n'est compilé pour la cible (`thiserror-impl` et ses dépendances sont des macros, elles tournent sur la machine qui
+  compile) ;
+- **la preuve prouve-t-elle quelque chose ?** Trois contrôles, qui doivent tous échouer :
+  1. le code d'avant ce changement, compilé pour la même cible : `can't find crate for std`. L'erreur vient de
+     `thiserror`, pas de notre code : la dépendance était le premier obstacle ;
+  2. le code d'après, mais en redonnant à `thiserror` sa fonction `std` (`--features thiserror/std`) : même erreur.
+     Une dépendance qui tirerait `std` serait donc vue ;
+  3. un `use std::time::Instant;` ajouté dans `crates/vm/src/env.rs` : `cannot find module or crate std`, dès la
+     compilation pour Linux ;
+- `cargo test --workspace` passe (341 tests, le même nombre qu'avant), `cargo clippy --workspace --all-targets -- -D
+  warnings`, `cargo fmt --check` et `cargo +1.85 check --workspace --all-targets` aussi ;
+- le corpus public : 65/65 dans notre VM, contre notre serveur, et par `demo-exec.py` en `tcp` et en `fifo` ; 2000 cas
+  du fuzzer contre notre serveur, aucune divergence ;
+- la crate `fuzz/` (hors workspace) passe toujours `cargo check`.
+
+Ce que ces résultats ne montrent pas : que le moteur **tourne** sans `std`. Rien n'a été exécuté sur la cible. La
+compilation dit que le code n'a besoin que de `core` et de `alloc` ; elle ne dit rien de la mémoire qu'il lui faut,
+et la deuxième limite ci-dessus (la trace réservée d'avance) n'a pas été mesurée.
+
 Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
