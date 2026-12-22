@@ -110,6 +110,16 @@ python3 scripts/demo-exec.py --mode fifo --palestre target/release/palestre chec
 
 On attend `65/65 conform` dans les deux cas. La CI lance ces deux commandes à chaque pull request.
 
+### `interop/` : nos cas pour les ordres que le corpus public ne fixe pas
+
+Sept cas à nous, de la même forme que le corpus, pour les ordres de vérification de D-005 (`interop/README.md`). Ils
+passent chez nous par construction ; ils sont faits pour être rejoués chez un autre groupe :
+
+```bash
+palestre corpus interop                          # 7/7 cas conformes
+palestre corpus interop --server <hôte:port>     # contre le serveur d'un autre groupe
+```
+
 ### `palestre asm` et `palestre disasm` : l'assembleur
 
 ```bash
@@ -196,7 +206,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 292 tests, dont 13 propriétés proptest
+cargo test --workspace                          # 294 tests, dont 13 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 
