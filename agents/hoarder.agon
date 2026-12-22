@@ -1,0 +1,79 @@
+// L'amasseur, en agon. Le vainqueur se décide sur `carried` (E.5), et un agent mort lâche tout : il faut donc porter
+// le plus possible et rester en vie. L'amasseur ne mange qu'une charge à la fois, et seulement quand il va mourir.
+//   1. son énergie est à 5 ou moins et il porte quelque chose : il mange une seule charge ;
+//   2. sa case porte une ressource : il la ramasse ;
+//   3. un voisin libre porte une ressource : il y va (le premier dans l'ordre nord, est, sud, ouest) ;
+//   4. il lui reste plus de 30 d'énergie : il garde son cap tant que la case devant lui est libre, et en prend un
+//      nouveau au hasard sinon ;
+//   5. sinon il attend : un déplacement réussi coûte 1 d'énergie en plus du tour (E.4), attendre fait durer deux fois
+//      plus longtemps.
+
+// Les capteurs (E.3).
+const ENERGY = 2;
+const CARRIED = 3;
+const HERE = 4;
+const BLOCKED = 8;
+const RESOURCES = 9;
+const AGENTS = 13;
+
+// Les actions (E.4).
+const MOVE = 0;
+const TAKE = 1;
+const EAT = 3;
+
+// La cellule qui garde le cap d'un tour à l'autre.
+const HEADING = 0;
+
+// Le bit `d` d'un masque de voisinage, de 0 (nord) à 3 (ouest).
+fn bit(mask, d) {
+    return (mask >>> d) & 1;
+}
+
+fn main() {
+    // 1. Survivre, au prix d'une seule charge.
+    if sense(ENERGY) <= 5 {
+        if sense(CARRIED) != 0 {
+            act(EAT, 1);
+            return;
+        }
+    }
+
+    // 2. Ramasser.
+    if sense(HERE) != 0 {
+        act(TAKE, 0);
+        return;
+    }
+
+    // 3. Aller vers un voisin libre qui porte une ressource.
+    let blocked = sense(BLOCKED) | sense(AGENTS);
+    let food = sense(RESOURCES) & ~blocked;
+    if food != 0 {
+        let d = 0;
+        while bit(food, d) == 0 {
+            d = d + 1;
+        }
+        act(MOVE, d);
+        return;
+    }
+
+    // 4. Errer tant que l'énergie le permet : le cap d'abord, puis la première direction libre à partir d'un tirage.
+    if sense(ENERGY) > 30 {
+        if bit(blocked, mem[HEADING]) == 0 {
+            act(MOVE, mem[HEADING]);
+            return;
+        }
+        let heading = rand() & 3;
+        let tries = 4;
+        while tries != 0 {
+            if bit(blocked, heading) == 0 {
+                mem[HEADING] = heading;
+                act(MOVE, heading);
+                return;
+            }
+            heading = (heading + 1) & 3;
+            tries = tries - 1;
+        }
+    }
+
+    // 5. Attendre.
+}

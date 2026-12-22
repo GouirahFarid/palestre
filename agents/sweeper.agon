@@ -1,0 +1,91 @@
+// Le balayeur, en agon. Il n'erre pas : il parcourt la grille ligne par ligne, d'un bord à l'autre, puis passe à la
+// ligne suivante, comme on tond une pelouse. Il n'appelle jamais `rand()` : son parcours ne dépend pas de la graine.
+//   1. son énergie est sous 20 et il porte quelque chose : il mange une charge ;
+//   2. sa case porte une ressource : il la ramasse ;
+//   3. un voisin libre porte une ressource : il y va (le premier dans l'ordre nord, est, sud, ouest) ;
+//   4. sinon il avance sur sa ligne ; au bout, il fait demi-tour et change de ligne ; au bout de la grille, il
+//      repart dans l'autre sens.
+
+// Les capteurs (E.3).
+const ENERGY = 2;
+const CARRIED = 3;
+const HERE = 4;
+const BLOCKED = 8;
+const RESOURCES = 9;
+const AGENTS = 13;
+
+// Les actions (E.4) et les directions de MOVE.
+const MOVE = 0;
+const TAKE = 1;
+const EAT = 3;
+const EAST = 1;
+const SOUTH = 2;
+
+// Deux cellules, nulles au premier tour (B.1) : 0 veut dire « vers l'est » et « vers le sud ».
+const WESTWARD = 0;
+const NORTHWARD = 1;
+
+// Le bit `d` d'un masque de voisinage, de 0 (nord) à 3 (ouest).
+fn bit(mask, d) {
+    return (mask >>> d) & 1;
+}
+
+// La direction de la ligne : est (1), ou ouest (3) après un demi-tour.
+fn along() {
+    return EAST + 2 * mem[WESTWARD];
+}
+
+// La direction du changement de ligne : sud (2), ou nord (0) une fois le bas de la grille atteint.
+fn across() {
+    return SOUTH - 2 * mem[NORTHWARD];
+}
+
+fn main() {
+    // 1. Manger avant d'être en danger, une charge à la fois.
+    if sense(ENERGY) < 20 {
+        if sense(CARRIED) != 0 {
+            act(EAT, 1);
+            return;
+        }
+    }
+
+    // 2. Ramasser.
+    if sense(HERE) != 0 {
+        act(TAKE, 0);
+        return;
+    }
+
+    // 3. Aller vers un voisin libre qui porte une ressource.
+    let blocked = sense(BLOCKED) | sense(AGENTS);
+    let food = sense(RESOURCES) & ~blocked;
+    if food != 0 {
+        let d = 0;
+        while bit(food, d) == 0 {
+            d = d + 1;
+        }
+        act(MOVE, d);
+        return;
+    }
+
+    // 4. Balayer. Tout droit sur la ligne tant que c'est libre.
+    if bit(blocked, along()) == 0 {
+        act(MOVE, along());
+        return;
+    }
+    // Au bout de la ligne : demi-tour, et une ligne plus loin.
+    mem[WESTWARD] = 1 - mem[WESTWARD];
+    if bit(blocked, across()) == 0 {
+        act(MOVE, across());
+        return;
+    }
+    // Au bout de la grille aussi : on repart dans l'autre sens.
+    mem[NORTHWARD] = 1 - mem[NORTHWARD];
+    if bit(blocked, across()) == 0 {
+        act(MOVE, across());
+        return;
+    }
+    // Coincé des deux côtés : on reprend la ligne dans le nouveau sens, si elle est libre.
+    if bit(blocked, along()) == 0 {
+        act(MOVE, along());
+    }
+}
