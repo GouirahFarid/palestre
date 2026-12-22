@@ -1,0 +1,6 @@
+description = "a second ACT on an empty stack: StackUnderflow or AlreadyActed?"
+category = "act"
+clause = "E.4"
+
+[[exec]]
+answers = [{ act = true }]

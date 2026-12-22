@@ -1,0 +1,5 @@
+description = "CALL to a bad target with 16 calls in flight: CallStackOverflow or BadJump?"
+category = "call"
+clause = "B.4"
+
+[[exec]]

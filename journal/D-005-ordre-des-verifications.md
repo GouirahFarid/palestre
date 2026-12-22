@@ -77,6 +77,11 @@ répond leur serveur, et on révise cette entrée si la majorité fait autrement
 - `CALL` vers une mauvaise cible avec seize appels en cours : `CallStackOverflow` ou `BadJump` ? Nous :
   `CallStackOverflow`.
 
+Ces questions sont devenues sept cas rejouables, dans `interop/` (voir `interop/README.md`) : 901 et 902 pour
+`SENSE` et `RAND`, 903 pour `CONST`, 904 pour `CALL`, 905 à 907 pour les trois ordres possibles de `ACT`. Leur
+`expected.json` sort de notre VM : ils passent donc chez nous par construction, et ne valent que rejoués chez un
+autre groupe.
+
 Réponses des autres groupes : *à remplir le jour de J4.*
 
 ## Historique
@@ -90,3 +95,5 @@ Réponses des autres groupes : *à remplir le jour de J4.*
   réponse qui lève `StackOverflow` (test `callbacks_on_a_full_stack_ask_then_overflow`).
 - 2026-11-21 — adoptée.
 - 2026-11-21 — ajout des questions à confronter à J4 (T11), par Farid GOUIRAH.
+- 2026-12-22 — les questions deviennent sept cas rejouables dans `interop/` (T17), par Chaimae Faris. La décision ne
+  change pas ; aucun autre groupe n'y a encore répondu.

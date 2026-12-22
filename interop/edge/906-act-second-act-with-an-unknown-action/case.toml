@@ -1,0 +1,6 @@
+description = "a second ACT whose action is unknown: BadAction or AlreadyActed?"
+category = "act"
+clause = "E.4"
+
+[[exec]]
+answers = [{ act = true }]

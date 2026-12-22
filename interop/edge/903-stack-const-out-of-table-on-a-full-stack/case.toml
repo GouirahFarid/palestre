@@ -1,0 +1,5 @@
+description = "CONST out of the table on a full stack: BadConst or StackOverflow?"
+category = "stack"
+clause = "B.3"
+
+[[exec]]
