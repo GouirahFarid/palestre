@@ -1,6 +1,7 @@
 //! `palestre` : la ligne de commande du projet.
 
 mod run;
+mod tournament;
 
 use std::fs;
 use std::io::{self, Write};
@@ -141,6 +142,27 @@ enum Command {
         #[arg(long)]
         log: Option<PathBuf>,
     },
+    /// Joue un tournoi : chaque paire d'agents se rencontre des deux côtés, sur chaque carte et chaque graine (D-018).
+    Tournament {
+        /// Programmes `.pbc` des agents, deux au moins ; le nom d'un agent est celui de son fichier.
+        #[arg(required = true, num_args = 2..)]
+        agents: Vec<PathBuf>,
+        /// Carte à jouer (répétable) ; sans elle, `maps/default.map`.
+        #[arg(long)]
+        map: Vec<PathBuf>,
+        /// Nombre de graines : les matches sont joués avec les graines 0 à N − 1.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
+        seeds: u64,
+        /// Nombre maximal de tours de chaque match (E.5).
+        #[arg(long, default_value_t = 500)]
+        turns: u32,
+        /// Énergie de départ des agents.
+        #[arg(long, default_value_t = 100)]
+        energy: i64,
+        /// Affiche aussi une ligne par match, avec sa carte et sa graine.
+        #[arg(long)]
+        details: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -202,6 +224,24 @@ fn main() -> ExitCode {
                 ..Config::default()
             },
             log.as_deref(),
+        ),
+        Command::Tournament {
+            agents,
+            map,
+            seeds,
+            turns,
+            energy,
+            details,
+        } => tournament::tournament(
+            &agents,
+            &map,
+            seeds,
+            &Config {
+                turns_max: turns,
+                initial_energy: energy,
+                ..Config::default()
+            },
+            details,
         ),
     }
 }
