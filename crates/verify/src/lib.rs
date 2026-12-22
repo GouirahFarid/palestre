@@ -237,7 +237,44 @@ impl<'p> Analysis<'p> {
                     None => Some(Fault::CallStackUnderflow),
                 }
             }
-            _ => {
+            // Tout le reste continue à l'instruction suivante. La liste est écrite en entier, sans `_` : une
+            // instruction de saut ajoutée par une version suivante passerait sinon pour une instruction qui continue,
+            // et le vérificateur se tromperait sans rien dire.
+            Instr::Const(_)
+            | Instr::PushI16(_)
+            | Instr::Drop
+            | Instr::Dup
+            | Instr::Swap
+            | Instr::Over
+            | Instr::Rot
+            | Instr::ConstX
+            | Instr::Add
+            | Instr::Sub
+            | Instr::Mul
+            | Instr::Div
+            | Instr::Mod
+            | Instr::Neg
+            | Instr::Eq
+            | Instr::Lt
+            | Instr::Gt
+            | Instr::Not
+            | Instr::And
+            | Instr::Or
+            | Instr::Xor
+            | Instr::Shl
+            | Instr::Shr
+            | Instr::BNot
+            | Instr::Sar
+            | Instr::LoadX
+            | Instr::StoreX
+            | Instr::Load(_)
+            | Instr::Store(_)
+            | Instr::JumpDest
+            | Instr::Sense(_)
+            | Instr::Act(_)
+            | Instr::Rand
+            | Instr::Gas
+            | Instr::Trace => {
                 next.push(after);
                 None
             }

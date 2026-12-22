@@ -180,8 +180,41 @@ pub fn encode(instr: Instr, out: &mut Vec<u8>) {
             out.extend_from_slice(&n.to_be_bytes());
         }
         Instr::Load(k) | Instr::Store(k) | Instr::Sense(k) | Instr::Act(k) => out.push(k),
-        // Les autres instructions n'ont pas d'opérande (`Operand::None`).
-        _ => {}
+        // Sans opérande (`Operand::None`). La liste est écrite en entier, sans `_` : une instruction ajoutée par une
+        // version suivante de la spécification ne compile pas tant qu'elle n'a pas sa ligne ici.
+        Instr::Halt
+        | Instr::Drop
+        | Instr::Dup
+        | Instr::Swap
+        | Instr::Over
+        | Instr::Rot
+        | Instr::ConstX
+        | Instr::Add
+        | Instr::Sub
+        | Instr::Mul
+        | Instr::Div
+        | Instr::Mod
+        | Instr::Neg
+        | Instr::Eq
+        | Instr::Lt
+        | Instr::Gt
+        | Instr::Not
+        | Instr::And
+        | Instr::Or
+        | Instr::Xor
+        | Instr::Shl
+        | Instr::Shr
+        | Instr::BNot
+        | Instr::Sar
+        | Instr::LoadX
+        | Instr::StoreX
+        | Instr::JumpDest
+        | Instr::JmpX
+        | Instr::Return
+        | Instr::CallX
+        | Instr::Rand
+        | Instr::Gas
+        | Instr::Trace => {}
     }
 }
 
