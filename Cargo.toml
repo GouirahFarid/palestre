@@ -17,6 +17,8 @@ agon = { path = "crates/agon" }
 corpus = { path = "crates/corpus" }
 exec = { path = "crates/exec" }
 proptest = "1"
+# Sans `rayon` ni `plotters` : le banc de D-022 n'a besoin que des mesures.
+criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 # Sans ses fonctions par défaut : `pbc` est `no_std` (D-021). Les crates qui ont `std` redemandent `std`.
 thiserror = { version = "2", default-features = false }
 serde = { version = "1", features = ["derive"] }
