@@ -110,6 +110,32 @@ python3 scripts/demo-exec.py --mode fifo --palestre target/release/palestre chec
 
 On attend `65/65 conform` dans les deux cas. La CI lance ces deux commandes à chaque pull request.
 
+### `palestre tournament` : le tournoi
+
+Chaque paire d'agents se rencontre des deux côtés (case `A` puis case `B`), sur chaque carte et avec chaque graine
+(D-018). Les agents sont des `.pbc` ; `hoarder` et `sweeper` sont écrits en agon :
+
+```bash
+palestre asm agents/idler.asm -o idler.pbc
+palestre compile agents/harvester.agon -o harvester.pbc
+palestre compile agents/hoarder.agon -o hoarder.pbc
+palestre compile agents/sweeper.agon -o sweeper.pbc
+palestre tournament harvester.pbc hoarder.pbc sweeper.pbc idler.pbc --seeds 5
+```
+
+```
+4 agents, 1 carte(s), 5 graine(s) : 60 matches
+rang  agent      joués  gagnés  nuls  perdus  points   porté  énergie
+   1  sweeper       30      24     0       6      48     154      531
+   2  hoarder       30      20     0      10      40     122      167
+   3  harvester     30      16     0      14      32      23     1028
+   4  idler         30       0     0      30       0       0        0
+```
+
+Une victoire vaut 2 points, un nul 1. À égalité de points, la somme des `carried` finaux départage, puis celle des
+`energy` ; à égalité complète, les agents partagent le même rang. `--details` ajoute une ligne par match, avec sa carte
+et sa graine, de quoi le rejouer seul avec `palestre match --seed`. `--map` (répétable) ajoute des cartes.
+
 ### `interop/` : nos cas pour les ordres que le corpus public ne fixe pas
 
 Sept cas à nous, de la même forme que le corpus, pour les ordres de vérification de D-005 (`interop/README.md`). Ils
@@ -206,7 +232,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 301 tests, dont 13 propriétés proptest
+cargo test --workspace                          # 312 tests, dont 13 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 

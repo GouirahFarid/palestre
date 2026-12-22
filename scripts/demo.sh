@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rejoue le match de démonstration, le corpus (en local et contre notre serveur) et la suite de tests.
+# Rejoue le match de démonstration, un tournoi, le corpus (en local et contre notre serveur) et la suite de tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,6 +15,11 @@ echo "== Assemblage des agents"
 
 echo "== Match de démonstration (récolteur contre inerte, graine 1)"
 "$BIN" match "$OUT/harvester.pbc" "$OUT/idler.pbc" --seed 1 --log "$OUT/match.json"
+
+echo "== Tournoi des quatre agents (toutes les paires, des deux côtés, graines 0 à 4)"
+"$BIN" compile agents/hoarder.agon -o "$OUT/hoarder.pbc"
+"$BIN" compile agents/sweeper.agon -o "$OUT/sweeper.pbc"
+"$BIN" tournament "$OUT/harvester.pbc" "$OUT/hoarder.pbc" "$OUT/sweeper.pbc" "$OUT/idler.pbc" --seeds 5
 
 echo "== Corpus public, VM en mémoire"
 "$BIN" corpus corpus

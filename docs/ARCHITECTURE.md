@@ -28,7 +28,7 @@ schéma montre les principales, le tableau les donne toutes :
 | `asm`      | `pbc`             | l'assembleur et le désassembleur (D-009)                                                |
 | `exec`     | `pbc`, `vm`       | l'annexe K : trames et lignes de texte (K.2, D-017), messages JSON, serveur, client     |
 | `corpus`   | `pbc`, `vm`, `exec` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur       |
-| `arena`    | `pbc`, `vm`       | le match : carte, déroulement d'un tour (E.2), capteurs, actions, journal du match       |
+| `arena`    | `pbc`, `vm`       | le match : carte, tour (E.2), capteurs, actions, journal ; le tournoi (D-018)            |
 | `verify`   | `pbc`, `vm`       | le vérificateur statique : tous les états abstraits atteignables, avant toute exécution (D-014) |
 | `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016) |
 | `palestre` | toutes            | le binaire : `exec`, `corpus`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`     |
