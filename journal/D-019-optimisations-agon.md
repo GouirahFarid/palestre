@@ -92,6 +92,70 @@ Trois limites, à écrire dans le test et pas seulement ici :
 - une exécution de référence qui finit en `OutOfGas` ou en `StackOverflow` n'est pas comparée : la version optimisée
   consomme moins de gaz et moins de pile, elle peut donc aller plus loin.
 
+L'assistant a ensuite écrit le code (`crates/agon/src/optimize.rs` pour ce que l'on a le droit de faire,
+`crates/agon/src/codegen.rs` pour l'émission, `--optimize` dans `palestre compile`) et les tests
+(`crates/agon/tests/optimize.rs`). Trois écarts à cette proposition, et trois erreurs de sa part.
+
+Les écarts :
+
+- une quatrième limite, qui manquait à la liste : une **adresse calculée** peut atteindre les cellules `128..=255`
+  (`mem[sense(0)]` avec 200). D-016 ne refuse que les adresses constantes. Un tel programme lit les variables du
+  compilateur, et peut donc voir la différence entre les deux compilations. Le générateur aléatoire ramène toute
+  adresse calculée dans `0..=3` ;
+- le vérificateur statique n'est pas exigé sur tout programme tiré au hasard, seulement que l'optimisation ne fasse
+  pas refuser un programme qu'il acceptait (voir la deuxième erreur) ;
+- un test de plus que prévu, `whole_matches_are_the_same_turn_for_turn` : les neuf paires ordonnées des trois agents,
+  sur trois graines, jouent le même match avec les deux compilations, tour pour tour, au gaz près.
+
+Les erreurs :
+
+- le premier générateur de programmes écrivait `let x = …y…; let y = …;` : `y` lue avant d'être déclarée. Le
+  compilateur l'a refusé (« variable inconnue »), aucun programme ne passait. Les valeurs de départ n'utilisent plus
+  de variable ;
+- le test exigeait que le vérificateur accepte chaque programme optimisé. Il a échoué sur un `act` dans une boucle :
+  le vérificateur y voit un second `ACT` possible (`AlreadyActed`), et il le voit aussi dans la version non
+  optimisée. L'erreur était dans le test, pas dans l'optimiseur ;
+- l'exemple de `docs/REPRODUIRE.md` annonçait 35 de gaz pour une commande `palestre run` qui en donnait 8 : il manquait
+  `--sense 3=0`, et un capteur absent répond `BadSensor`. L'assistant l'a vu en lançant la commande qu'il venait
+  d'écrire.
+
+Ce que l'assistant a lancé, et ses résultats :
+
+- `cargo test --workspace` passe (326 tests, soit 14 de plus : 13 dans `crates/agon/tests/optimize.rs`, 1 dans
+  `crates/palestre/tests/cli_compile.rs`), `cargo clippy --workspace --all-targets -- -D warnings` et
+  `cargo fmt --check` aussi ;
+- le test aléatoire, lancé une fois avec 3000 programmes au lieu de 400 : 3002 exécutions comparées, aucune écartée ;
+  2088 sans faute, 850 finissant en `DivByZero`, 64 en `AlreadyActed` ; 9 rappels en moyenne par exécution ; le gaz
+  moyen passe de 513 à 392, et les 3002 exécutions optimisées coûtent strictement moins ;
+- **le test attrape-t-il une optimisation fausse ?** Quatre fautes glissées exprès dans le générateur, une à la fois :
+  `a <= b` qui saute sur `LT` au lieu de `GT` ; les arguments d'une fonction recopiée rangés dans l'ordre au lieu de
+  l'ordre inverse ; `x == 0` qui saute avec `JZ` ; la valeur du `return` de `main` qui n'est plus calculée. Le test
+  aléatoire seul échoue dans les quatre cas, et trois ou quatre des douze autres tests avec lui ;
+- le gaz du récolteur, avec `palestre run`, dans les six situations de D-016. Les deux premières colonnes sont
+  exactement celles de D-016 :
+
+| Situation                  | `harvester.asm` | `harvester.agon` | avec `--optimize` | Écart restant |
+|----------------------------|-----------------|------------------|-------------------|---------------|
+| manger                     | 43              | 61               | 44                | +2 %          |
+| ramasser                   | 34              | 57               | 35                | +3 %          |
+| aller vers un voisin (sud) | 158             | 272              | 161               | +2 %          |
+| garder son cap             | 127             | 185              | 137               | +8 %          |
+| prendre un nouveau cap     | 213             | 348              | 234               | +10 %         |
+| attendre                   | 74              | 103              | 76                | +3 %          |
+
+- la taille : `harvester` passe de 270 à 206 octets (192 pour la version écrite à la main), `hoarder` de 269 à 204,
+  `sweeper` de 307 à 277 ;
+- un tournoi entre `harvester`, sa version optimisée et l'inerte, sur 5 graines : les deux récolteurs ont le même
+  bilan et partagent le rang 1.
+
+Ce qui n'est pas fait, et que le sujet cite : l'élimination de code mort au sens large. Seules les fonctions recopiées
+ne sont plus émises ; une fonction jamais appelée, ou le code qui suit un `return`, le sont toujours. L'écart restant
+avec l'assembleur écrit à la main (jusqu'à 10 %) vient des variables locales, toujours rangées en mémoire (D-016).
+
+Ce que ces tests ne prouvent pas : l'équivalence pour tout programme. Un test différentiel montre qu'aucun des
+programmes essayés ne diffère ; les limites listées plus haut sont des cas où les deux compilations diffèrent pour de
+bon, et que le test évite.
+
 Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi

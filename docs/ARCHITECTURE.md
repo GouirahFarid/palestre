@@ -30,7 +30,7 @@ schéma montre les principales, le tableau les donne toutes :
 | `corpus`   | `pbc`, `vm`, `exec` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur       |
 | `arena`    | `pbc`, `vm`       | le match : carte, tour (E.2), capteurs, actions, journal ; le tournoi (D-018)            |
 | `verify`   | `pbc`, `vm`       | le vérificateur statique : tous les états abstraits atteignables, avant toute exécution (D-014) |
-| `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016) |
+| `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016), optimisations (D-019) |
 | `palestre` | toutes            | le binaire : `exec`, `corpus`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`     |
 
 `pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Seul `exec`
