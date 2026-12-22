@@ -1,0 +1,6 @@
+description = "RAND on a full stack: is the callback asked before StackOverflow?"
+category = "stack"
+clause = "B.3"
+
+[[exec]]
+answers = [{ rand = 1 }]
