@@ -302,9 +302,20 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 341 tests, dont 14 propriétés proptest
+cargo test --workspace                          # 344 tests, dont 15 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
+
+Le temps d'un tour se mesure avec `criterion` (D-022), hors de la démonstration : environ une minute et demie.
+
+```bash
+cargo bench -p vm                                # huit charges : chargement, boucles, un tour du récolteur, un tour vide
+cargo bench -p vm -- --save-baseline avant       # garder ces chiffres…
+cargo bench -p vm -- --baseline avant            # …et s'y comparer après un changement
+```
+
+Les nanosecondes dépendent de la machine ; ce qui se compare, ce sont deux mesures faites à la suite. Les chiffres de
+référence et les essais retirés sont dans `journal/D-022-optimisation-vm.md`.
 
 Le moteur (`pbc` et `vm`) compile sans `std`, avec `alloc` seul (D-021). La preuve est une compilation pour une cible
 où `std` n'existe pas, un Cortex-M3 sans système :
