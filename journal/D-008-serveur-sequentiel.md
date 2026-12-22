@@ -3,7 +3,7 @@
 - **Identifiant :** D-008
 - **Date :** 2026-11-21
 - **Auteurs :** Chaimae Faris
-- **Statut :** adoptée
+- **Statut :** révisée
 - **Commits concernés :** `d0fd0aa` (proposition), `141a7ae` (serveur et commande `exec`)
 
 ## 1. Contexte
@@ -76,7 +76,21 @@ Un client légitime plus lent que 30 s entre deux trames, par exemple quelqu'un 
 suffit de lancer le serveur avec `--read-timeout 0`. Ou le besoin de rejouer un même programme sur plusieurs
 connexions : il faudrait alors un cache indexé par empreinte, qui serait une décision à part entière (README §3).
 
+## Révision du 2026-12-22
+
+Le sujet a ajouté une seconde forme, `palestre exec --in <in> --out <out>` (D-017). Deux points de cette entrée ne
+valent plus que pour la forme TCP :
+
+- le délai de lecture de 30 s est posé par `TcpStream::set_read_timeout`. Un fichier ou un tube nommé n'a pas de délai
+  dans `std` : sous la forme fichiers, il n'y en a aucun, et `--read-timeout` y est sans effet ;
+- la raison du délai disparaît avec lui. Il protégeait les clients qui attendent derrière un client muet ; sous la forme
+  fichiers, un processus sert une seule connexion, donc un client muet ne bloque que son propre processus.
+
+Le compteur de sessions par connexion et l'ordre des vérifications d'un `SUBMIT` ne changent pas : ils sont dans la
+machine d'états, qui est la même pour les deux formes.
+
 ## Historique
 
 - 2026-11-21 — proposée.
 - 2026-11-21 — adoptée.
+- 2026-12-22 — révisée par Farid GOUIRAH : le délai de lecture ne vaut que pour la forme TCP (D-017).

@@ -88,6 +88,38 @@ Les tests proposés :
   aux rappels comprises, et `--out` doit contenir le transcript attendu ;
 - en CI, `python3 scripts/demo-exec.py --mode fifo check corpus/`, avec de vrais tubes nommés.
 
+L'assistant a ensuite écrit le code (`crates/exec/src/channel.rs`, `text.rs`, `server.rs`, et la sous-commande dans
+`crates/palestre/src/main.rs`) et les tests. Quatre écarts à cette proposition, et deux erreurs de sa part :
+
+- le canal texte sait aussi émettre un `SUBMIT`, en hexadécimal minuscule, alors que la proposition disait que nous
+  n'en émettions pas. Sans cela le canal ne servait que dans un sens, et le test d'équivalence ne pouvait pas écrire
+  les lignes d'un client avec le même code que le serveur ;
+- « sans lire au-delà de la borne » est tenu pour ce qui est accumulé, pas pour ce qui est lu dans le fichier : la
+  ligne passe par un `BufReader`, limité par `take(borne)`. Une ligne trop longue n'occupe jamais plus que la borne en
+  mémoire, mais le tampon du `BufReader` peut avoir pris jusqu'à 8 Kio de plus dans le fichier. Lire octet par octet
+  l'éviterait, au prix d'un appel système par octet ;
+- `FrameType::ALL` devient publique, et `FrameType::name` remplace la fonction du serveur qui tirait le nom d'un
+  message de son `Debug` mis en majuscules : le nom est maintenant normatif (K.2), il ne peut plus dépendre du nom
+  d'une variante Rust ;
+- `FrameError` gagne deux variantes, `LineTooLong` et `Malformed`, que le serveur traite comme `UnknownType` et
+  `TooLong` : `bad_frame`, puis fermeture ;
+- première erreur : sa première version de `text.rs` utilisait `Vec::pop_if`, `slice::as_chunks` et
+  `slice::split_once`, plus récentes que le Rust 1.85 que le workspace déclare. Elle compilait avec le Rust 1.100
+  installé, donc aucun test ne l'aurait vu. Il l'a réécrite avec `last`, `pop`, `splitn` et `chunks_exact`, puis a
+  vérifié avec `cargo +1.85 check --workspace --all-targets` ;
+- seconde erreur : dans le test de la ligne de commande, il a écrit à la main l'hexadécimal d'un `.pbc` en oubliant
+  l'octet de version. Le serveur a répondu `bad_program` (« version 0 non gérée »), le test a échoué, et l'en-tête a
+  été corrigé d'après A.1.
+
+Ce que l'assistant a lancé, et ses résultats : `cargo test --workspace` passe (292 tests, soit 22 de plus : 16 dans
+`crates/exec/tests/text.rs`, 2 dans `crates/corpus/tests/text.rs`, 4 dans `crates/palestre/tests/cli_exec.rs`),
+`cargo clippy --workspace --all-targets -- -D warnings` et `cargo fmt --check` aussi. Le script du sujet donne
+`65/65 conform` sous les deux formes (`--mode tcp` et `--mode fifo`, avec de vrais tubes nommés), et la CI lance
+maintenant les deux. Les tests du serveur binaire et la cible de fuzzing `connection` n'ont pas changé :
+`handle_connection` garde sa signature. Aucune campagne de fuzzing n'a été faite sur le canal texte.
+
+Ce que nous en avons vérifié : *à rédiger.*
+
 ## 4. Ce que nous avons décidé, et pourquoi
 
 *À rédiger.*
