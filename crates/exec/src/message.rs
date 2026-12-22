@@ -8,10 +8,12 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use vm::{ActKind, ActRecord, Action, Memory, Report};
 
-/// `OPEN`, du client : la version du protocole et un nom d'affichage optionnel.
+/// `OPEN`, du client : la version du protocole et un nom d'affichage optionnel. `proto` est lu en `i64`, comme le
+/// `budget` d'`EXEC` : une version de `-1` ou de `2^32` est une version non gérée (`bad_proto`), pas un JSON invalide
+/// (D-007).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Open {
-    pub proto: u32,
+    pub proto: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client: Option<String>,
 }

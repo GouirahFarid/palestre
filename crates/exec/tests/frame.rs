@@ -47,6 +47,18 @@ fn an_unknown_type_is_rejected() {
 }
 
 #[test]
+fn an_unknown_type_is_rejected_on_its_first_byte() {
+    // Le type se juge seul : pas besoin des quatre octets de longueur pour le refuser.
+    for byte in [0x00, 0x10, 0x1E, b'G'] {
+        let err = read_frame(&mut Cursor::new(vec![byte]), CLIENT_MAX_LEN).unwrap_err();
+        assert!(matches!(err, FrameError::UnknownType(b) if b == byte));
+    }
+    // Un type connu dont l'en-tête s'arrête là reste une coupure.
+    let err = read_frame(&mut Cursor::new(vec![0x11, 0, 0]), CLIENT_MAX_LEN).unwrap_err();
+    assert!(matches!(err, FrameError::Closed));
+}
+
+#[test]
 fn length_bound_is_checked_before_reading_the_payload() {
     let header = |len: u32| {
         let mut bytes = vec![0x13];

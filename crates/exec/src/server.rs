@@ -205,7 +205,7 @@ impl Connection<'_> {
             );
         }
         let open: Open = parse(channel, &frame.payload)?;
-        if open.proto != PROTO {
+        if open.proto != i64::from(PROTO) {
             return reject(
                 channel,
                 ErrorCode::BadProto,
@@ -390,16 +390,13 @@ fn send_error<C: Channel>(
     send(channel, FrameType::Error, &error)
 }
 
-/// Envoie une `ERROR` qui ferme la connexion, et rend la fin correspondante.
+/// Envoie une `ERROR`, et rend la fin de la connexion : après `reject`, elle se ferme quel que soit le code. Les deux
+/// refus qui la laissent ouverte, `too_many_sessions` et `no_such_session` (K.8), passent par `send_error`.
 fn reject<C: Channel, T>(
     channel: &mut C,
     code: ErrorCode,
     message: impl Into<String>,
 ) -> Result<T, ConnectionEnd> {
-    debug_assert!(
-        code.closes_connection(),
-        "{code:?} ne ferme pas la connexion"
-    );
     send_error(channel, code, message)?;
     Err(ConnectionEnd::Refused(code))
 }

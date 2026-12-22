@@ -35,6 +35,42 @@ fn an_unsupported_proto_closes() {
 }
 
 #[test]
+fn any_integer_but_ours_is_an_unsupported_proto() {
+    // Une version négative, nulle ou au-delà de `u32` reste une version : `bad_proto`, pas `bad_frame` (D-007).
+    for proto in ["-1", "0", "4294967296", "9223372036854775807"] {
+        let mut c = Raw::connect(default_server());
+        c.send_json(FrameType::Open, &format!(r#"{{"proto":{proto}}}"#));
+        c.expect_error(ErrorCode::BadProto);
+        c.assert_closed();
+    }
+}
+
+#[test]
+fn a_proto_that_is_not_an_integer_is_a_bad_frame() {
+    for open in [
+        r#"{"proto":"1"}"#,
+        r#"{"proto":1.5}"#,
+        r#"{"proto":null}"#,
+        r#"{"proto":9223372036854775808}"#,
+        r#"{}"#,
+    ] {
+        let mut c = Raw::connect(default_server());
+        c.send_json(FrameType::Open, open);
+        c.expect_error(ErrorCode::BadFrame);
+        c.assert_closed();
+    }
+}
+
+#[test]
+fn a_single_unknown_type_byte_is_refused_without_waiting_for_a_header() {
+    // Le serveur attend 30 s un client muet, ce client-ci 5 s : sans le refus au premier octet, la lecture expire.
+    let mut c = Raw::connect(default_server());
+    c.send_raw(&[0x00]);
+    c.expect_error(ErrorCode::BadFrame);
+    c.assert_closed();
+}
+
+#[test]
 fn greeting_only_accepts_open() {
     let mut c = Raw::connect(default_server());
     c.send(FrameType::Submit, &pbc(&[I::Halt]));
