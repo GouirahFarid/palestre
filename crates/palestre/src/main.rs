@@ -93,6 +93,9 @@ enum Command {
         /// Affiche aussi le texte assembleur généré, commenté par lignes du source.
         #[arg(long)]
         emit_asm: bool,
+        /// Active les optimisations de D-019 : mêmes rappels, même trace, moins de gaz.
+        #[arg(short = 'O', long)]
+        optimize: bool,
     },
     /// Vérifie un `.pbc` avant toute exécution (D-014) : sauts, pile et appels, sur tous les chemins.
     Verify {
@@ -196,7 +199,8 @@ fn main() -> ExitCode {
             input,
             output,
             emit_asm,
-        } => compile(&input, &output, emit_asm),
+            optimize,
+        } => compile(&input, &output, emit_asm, optimize),
         Command::Verify { program } => verify_program(&program),
         Command::Run {
             program,
@@ -331,18 +335,28 @@ fn disasm(input: &Path) -> ExitCode {
 }
 
 /// Une erreur s'affiche `fichier:ligne : message`, comme celles de `palestre asm` ; rien n'est écrit.
-fn compile(input: &Path, output: &Path, emit_asm: bool) -> ExitCode {
+fn compile(input: &Path, output: &Path, emit_asm: bool, optimize: bool) -> ExitCode {
     let source = match fs::read_to_string(input) {
         Ok(source) => source,
         Err(error) => return fail("compile", input, error),
     };
     if emit_asm {
-        match agon::compile_to_asm(&source) {
+        let text = if optimize {
+            agon::compile_to_asm_optimized(&source)
+        } else {
+            agon::compile_to_asm(&source)
+        };
+        match text {
             Ok(text) => print!("{text}"),
             Err(error) => return compile_error(input, &error),
         }
     }
-    match agon::compile(&source) {
+    let program = if optimize {
+        agon::compile_optimized(&source)
+    } else {
+        agon::compile(&source)
+    };
+    match program {
         Ok(program) => match fs::write(output, program.to_bytes()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => fail("compile", output, error),

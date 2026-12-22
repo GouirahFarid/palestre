@@ -195,6 +195,29 @@ erreur s'affiche `fichier:ligne : message`, par exemple `bad.agon:2 : variable i
 sortie 1. Le langage est décrit dans `journal/D-015-langage-agon.md`, sa compilation dans
 `journal/D-016-generation-agon.md`.
 
+`--optimize` (ou `-O`) active les optimisations de D-019 : le programme pose les mêmes rappels dans le même ordre et
+trace les mêmes valeurs, pour moins de gaz. Le gaz d'un tour du récolteur, relevé avec `palestre run` dans les six
+situations de sa stratégie :
+
+| Situation                  | `harvester.asm` | `harvester.agon` | avec `--optimize` |
+|----------------------------|-----------------|------------------|-------------------|
+| manger                     | 43              | 61               | 44                |
+| ramasser                   | 34              | 57               | 35                |
+| aller vers un voisin (sud) | 158             | 272              | 161               |
+| garder son cap             | 127             | 185              | 137               |
+| prendre un nouveau cap     | 213             | 348              | 234               |
+| attendre                   | 74              | 103              | 76                |
+
+Par exemple, pour « ramasser » :
+
+```bash
+palestre compile --optimize agents/harvester.agon -o harvester-O.pbc
+palestre run harvester-O.pbc --sense 2=100 --sense 3=0 --sense 4=3
+```
+
+La sortie contient `"gas_used":35`. Sans `--optimize`, `palestre compile` produit exactement le code de D-016 : c'est
+la référence du test différentiel (`crates/agon/tests/optimize.rs`).
+
 ### `palestre verify` : le vérificateur statique
 
 ```bash
@@ -232,7 +255,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 312 tests, dont 13 propriétés proptest
+cargo test --workspace                          # 326 tests, dont 14 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 

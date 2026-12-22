@@ -102,3 +102,48 @@ fn errors_are_printed_with_the_file_and_line() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn optimize_writes_a_smaller_program_that_verify_accepts() {
+    let dir = temp("optimize");
+    let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../agents/harvester.agon");
+    let build = |flags: &[&str], name: &str| {
+        let output = dir.join(name);
+        let out = Command::new(BIN)
+            .arg("compile")
+            .arg(source)
+            .args(flags)
+            .arg("-o")
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        (output, String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let (reference, _) = build(&[], "reference.pbc");
+    let (optimized, _) = build(&["--optimize"], "optimized.pbc");
+    let (short_flag, asm) = build(&["-O", "--emit-asm"], "short.pbc");
+    let size = |path: &PathBuf| std::fs::metadata(path).unwrap().len();
+    assert!(size(&optimized) < size(&reference));
+    assert_eq!(
+        std::fs::read(&short_flag).unwrap(),
+        std::fs::read(&optimized).unwrap()
+    );
+    // Le texte affiché est celui du programme écrit : sans appel à `main` ni à `bit`.
+    assert!(!asm.contains("CALL"), "{asm}");
+    let verified = Command::new(BIN)
+        .arg("verify")
+        .arg(&optimized)
+        .output()
+        .unwrap();
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stdout)
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
