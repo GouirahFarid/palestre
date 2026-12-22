@@ -18,6 +18,6 @@ mod op;
 mod program;
 
 pub use fault::Fault;
-pub use instr::{Instr, decode, encode};
+pub use instr::{Decoded, Instr, decode, encode};
 pub use op::{Op, Operand};
 pub use program::{LoadError, MAX_CODE_LEN, MAX_CONSTANTS, Program};

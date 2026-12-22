@@ -1,9 +1,12 @@
 //! Chargement d'un fichier `.pbc` (annexes A.1 et A.2).
 //!
 //! Le chargeur accepte n'importe quelle suite d'octets : il rend un `Program` ou une `LoadError`, jamais un `panic`,
-//! et n'alloue jamais plus que ce que les bornes de A.1 autorisent.
+//! et n'alloue jamais plus que ce que les bornes de A.1 autorisent : les constantes, le code, et huit octets par
+//! octet de code pour le décodage fait d'avance (D-022), soit 524 280 octets au plus.
 
 use alloc::vec::Vec;
+
+use crate::{Decoded, Fault};
 
 /// Nombre maximal de constantes (annexe A.1).
 pub const MAX_CONSTANTS: usize = 4095;
@@ -44,10 +47,15 @@ impl LoadError {
 
 /// Un programme chargé : ses bornes ont été vérifiées, et ses champs privés empêchent de construire un programme qui
 /// les violerait autrement que par `load` ou `new`.
+///
+/// Le code est décodé d'avance, **à chaque octet** et pas seulement au début de chaque instruction (D-022) : un saut
+/// peut atterrir au milieu d'un opérande (A.3), et la machine y trouve ce que `decode` y aurait lu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
     constants: Vec<i64>,
     code: Vec<u8>,
+    /// `decoded[pc]` vaut `Decoded::at(&code, pc)` : autant d'entrées que d'octets de code, huit octets chacune.
+    decoded: Vec<Result<Decoded, Fault>>,
 }
 
 impl Program {
@@ -110,7 +118,20 @@ impl Program {
         if !(1..=MAX_CODE_LEN).contains(&code.len()) {
             return Err(LoadError::BadCodeLen(code.len()));
         }
-        Ok(Program { constants, code })
+        let decoded = (0..code.len()).map(|pc| Decoded::at(&code, pc)).collect();
+        Ok(Program {
+            constants,
+            code,
+            decoded,
+        })
+    }
+
+    /// L'instruction qui commence à `pc`, décodée au chargement ; `PcOutOfRange` hors du code (B.2).
+    pub fn at(&self, pc: usize) -> Result<Decoded, Fault> {
+        match self.decoded.get(pc) {
+            Some(&decoded) => decoded,
+            None => Err(Fault::PcOutOfRange),
+        }
     }
 
     pub fn constants(&self) -> &[i64] {

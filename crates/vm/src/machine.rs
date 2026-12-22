@@ -1,16 +1,21 @@
 //! La boucle d'un tour (B.2) et l'exécution des instructions : pile, arithmétique (§0, B.6), mémoire, sauts (B.4)
 //! appels, et les rappels `SENSE`, `ACT`, `RAND`, qui suspendent la machine (D-004).
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::num::NonZeroU16;
 
-use pbc::{Fault, Instr, Op, Program, decode};
+use pbc::{Decoded, Fault, Instr, Op, Program};
 
 use crate::{ActKind, ActRecord, Action, CALL_DEPTH, Memory, Report, STACK_SIZE};
 
+/// Un tour prêt à s'exécuter. L'état est alloué une fois, ici : un rappel déplace ensuite ce pointeur et non
+/// 2,7 Ko d'état (D-022, qui révise D-004).
+pub struct Machine<'p>(Box<State<'p>>);
+
 /// L'état d'un agent pendant un tour. La pile est un tableau de taille fixe et la trace est préallouée dans `new` :
 /// rien n'est alloué pendant l'exécution (README §3).
-pub struct Machine<'p> {
+struct State<'p> {
     program: &'p Program,
     stack: [i64; STACK_SIZE],
     /// Nombre de valeurs sur la pile ; le sommet est `stack[sp - 1]`.
@@ -28,8 +33,8 @@ pub struct Machine<'p> {
 }
 
 /// Où en est l'exécution quand `run` rend la main : le tour est fini, ou la machine attend la réponse d'un rappel.
-/// La machine voyage dans le jeton, par valeur : rien n'est alloué, et la réponse se donne par `answer` (D-004).
-#[allow(clippy::large_enum_variant)] // D-004 : la machine est déplacée, jamais allouée
+/// L'état voyage dans le jeton, derrière son pointeur, et la réponse se donne par `answer` (D-004).
+#[allow(clippy::large_enum_variant)] // `Done` porte le rapport par valeur : une copie, une fois par tour
 pub enum Step<'p> {
     Done(Report),
     Sense(SenseCall<'p>),
@@ -49,7 +54,7 @@ impl Step<'_> {
 
 /// Un `SENSE k` en attente de la valeur du capteur.
 pub struct SenseCall<'p> {
-    machine: Machine<'p>,
+    machine: Box<State<'p>>,
     k: u8,
 }
 
@@ -67,7 +72,7 @@ impl<'p> SenseCall<'p> {
 
 /// Un `ACT k` en attente de l'issue de l'action.
 pub struct ActCall<'p> {
-    machine: Machine<'p>,
+    machine: Box<State<'p>>,
     action: Action,
 }
 
@@ -90,7 +95,7 @@ impl<'p> ActCall<'p> {
 
 /// Un `RAND` en attente de la valeur tirée par l'hôte.
 pub struct RandCall<'p> {
-    machine: Machine<'p>,
+    machine: Box<State<'p>>,
 }
 
 impl<'p> RandCall<'p> {
@@ -114,7 +119,7 @@ enum Flow {
 impl<'p> Machine<'p> {
     /// Un tour neuf (B.1) : pile vide, `pc = 0`, gaz égal au budget.
     pub fn new(program: &'p Program, mem: Memory, budget: NonZeroU16) -> Machine<'p> {
-        Machine {
+        Machine(Box::new(State {
             program,
             stack: [0; STACK_SIZE],
             sp: 0,
@@ -127,28 +132,36 @@ impl<'p> Machine<'p> {
             // TRACE coûte 1 : un tour ne peut pas produire plus de `budget` entrées (B.3).
             trace: Vec::with_capacity(usize::from(budget.get())),
             act: None,
-        }
+        }))
     }
 
     /// Exécute jusqu'à `HALT` ou une faute, en appliquant B.2 à chaque pas.
-    pub fn run(mut self) -> Step<'p> {
+    pub fn run(self) -> Step<'p> {
+        self.0.run()
+    }
+}
+
+impl<'p> State<'p> {
+    fn run(mut self: Box<Self>) -> Step<'p> {
         loop {
-            // Étapes 1 à 3 : décoder. Une faute de décodage ne coûte rien.
-            let instr = match decode(self.program.code(), self.pc) {
-                Ok(instr) => instr,
+            // Étapes 1 à 3 : décoder. Une faute de décodage ne coûte rien. Le décodage est fait au chargement, pour
+            // chaque octet du code (D-022) : ici on ne fait que le lire.
+            let Decoded { instr, gas, size } = match self.program.at(self.pc) {
+                Ok(decoded) => decoded,
                 Err(fault) => return self.finish(Some(fault)),
             };
+            let size = usize::from(size);
             // Étape 4 : prélever le gaz, ou refuser l'instruction sans l'exécuter ni la facturer.
-            let Some(left) = self.gas_left.checked_sub(instr.gas()) else {
+            let Some(left) = self.gas_left.checked_sub(gas) else {
                 return self.finish(Some(Fault::OutOfGas));
             };
             self.gas_left = left;
             // Étapes 5 et 6 : exécuter (une faute ici a déjà payé son gaz), puis avancer.
-            let flow = match self.exec(instr) {
+            let flow = match self.exec(instr, size) {
                 Ok(flow) => flow,
                 Err(fault) => return self.finish(Some(fault)),
             };
-            let next = self.pc.saturating_add(instr.size());
+            let next = self.pc.saturating_add(size);
             match flow {
                 Flow::Next => self.pc = next,
                 Flow::Jump(target) => self.pc = target,
@@ -175,7 +188,7 @@ impl<'p> Machine<'p> {
 
     /// Exécute une instruction dont le gaz est déjà prélevé, en suivant D-005 : arité d'abord, puis les étapes
     /// propres à l'instruction, puis l'empilement du résultat.
-    fn exec(&mut self, instr: Instr) -> Result<Flow, Fault> {
+    fn exec(&mut self, instr: Instr, size: usize) -> Result<Flow, Fault> {
         match instr {
             Instr::Halt => return Ok(Flow::Halt),
             Instr::Const(k) => {
@@ -271,15 +284,15 @@ impl<'p> Machine<'p> {
                 *self.cell(i64::from(k))? = value;
             }
             // Sauts (B.4). Un saut conditionnel ne vérifie sa cible que s'il a lieu.
-            Instr::Jmp(d) => return self.land(self.relative(instr.size(), d)),
+            Instr::Jmp(d) => return self.land(self.relative(size, d)),
             Instr::Jz(d) => {
                 if self.pop()? == 0 {
-                    return self.land(self.relative(instr.size(), d));
+                    return self.land(self.relative(size, d));
                 }
             }
             Instr::Jnz(d) => {
                 if self.pop()? != 0 {
-                    return self.land(self.relative(instr.size(), d));
+                    return self.land(self.relative(size, d));
                 }
             }
             Instr::JumpDest => {}
@@ -289,12 +302,12 @@ impl<'p> Machine<'p> {
             }
             // Appels : le cadre est empilé avant que la cible soit vérifiée (D-005).
             Instr::Call(d) => {
-                self.enter(instr.size())?;
-                return self.land(self.relative(instr.size(), d));
+                self.enter(size)?;
+                return self.land(self.relative(size, d));
             }
             Instr::CallX => {
                 let target = self.pop()?;
-                self.enter(instr.size())?;
+                self.enter(size)?;
                 return self.land(usize::try_from(target).ok());
             }
             // L'adresse de retour suit un CALL : aucun marqueur n'y est exigé (B.4).
@@ -406,14 +419,14 @@ impl<'p> Machine<'p> {
     }
 
     /// Empile la réponse d'un rappel et reprend l'exécution, ou termine le tour sur la faute.
-    fn resume(mut self, answer: Result<i64, Fault>) -> Step<'p> {
+    fn resume(mut self: Box<Self>, answer: Result<i64, Fault>) -> Step<'p> {
         match answer.and_then(|value| self.push(value)) {
             Ok(()) => self.run(),
             Err(fault) => self.finish(Some(fault)),
         }
     }
 
-    fn finish(self, fault: Option<Fault>) -> Step<'p> {
+    fn finish(self: Box<Self>, fault: Option<Fault>) -> Step<'p> {
         Step::Done(Report {
             mem: self.mem,
             gas_used: self.budget.saturating_sub(self.gas_left),

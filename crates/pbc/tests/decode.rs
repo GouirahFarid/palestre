@@ -186,3 +186,28 @@ fn every_opcode_decodes_and_carries_its_gas() {
         assert_eq!(instr.gas(), op.gas());
     }
 }
+
+#[test]
+fn a_loaded_program_is_decoded_at_every_byte_even_inside_an_operand() {
+    use pbc::{Decoded, Program};
+    // `PUSHI16 67` : le second octet de l'opérande vaut 0x43, l'octet de `JUMPDEST` (A.3).
+    let program = Program::new(Vec::new(), vec![0x02, 0x00, 0x43, 0x02, 0x00]).unwrap();
+    let decoded = |instr: Instr| Decoded {
+        instr,
+        gas: instr.gas(),
+        size: u8::try_from(instr.size()).unwrap(),
+    };
+    assert_eq!(program.at(0), Ok(decoded(Instr::PushI16(67))));
+    assert_eq!(program.at(1), Ok(decoded(Instr::Halt)));
+    assert_eq!(program.at(2), Ok(decoded(Instr::JumpDest)));
+    // Le dernier `PUSHI16` est coupé par la fin du code ; après la fin, il n'y a plus rien.
+    assert_eq!(program.at(3), Err(Fault::Truncated));
+    assert_eq!(program.at(5), Err(Fault::PcOutOfRange));
+    assert_eq!(program.at(usize::MAX), Err(Fault::PcOutOfRange));
+}
+
+#[test]
+fn a_decoded_entry_takes_eight_bytes() {
+    // La borne écrite dans `program.rs` en dépend : huit octets par octet de code, 524 280 au plus.
+    assert_eq!(std::mem::size_of::<Result<pbc::Decoded, Fault>>(), 8);
+}
