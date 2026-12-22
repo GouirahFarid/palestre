@@ -160,6 +160,23 @@ fn encode_then_decode() {
 }
 
 #[test]
+fn every_opcode_round_trips_whatever_its_operand() {
+    // Les 43 opcodes, pas un échantillon : `decode` puis `encode` rend les mêmes octets, et l'inverse aussi.
+    for op in Op::ALL {
+        for operand in [[0x00, 0x00], [0xFF, 0xFF], [0x80, 0x01], [0x12, 0xEF]] {
+            let mut code = vec![op.byte()];
+            code.extend_from_slice(&operand);
+            code.truncate(op.size());
+            let instr = decode(&code, 0).unwrap();
+            let mut again = Vec::new();
+            encode(instr, &mut again);
+            assert_eq!(again, code, "{op:?}");
+            assert_eq!(decode(&again, 0), Ok(instr), "{op:?}");
+        }
+    }
+}
+
+#[test]
 fn every_opcode_decodes_and_carries_its_gas() {
     for op in Op::ALL {
         let mut code = vec![op.byte()];

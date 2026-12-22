@@ -76,6 +76,36 @@ Le même mécanisme sert hors du réseau. `vm::run_with` (`crates/vm/src/env.rs`
 répond toujours tout de suite : l'arène (`TurnEnv`, dans `arena::Arena::play_turn`), le rejeu du corpus
 (`corpus::InProcess` et `Replay`) et `palestre run` (`Scripted`).
 
+## Si la spécification change
+
+Le sujet annonce une version suivante de la spécification. Nous avons répété l'ajout d'un opcode sur une copie du
+dépôt (un `MIN` inventé, `0x16`, `a b -- m`, gaz 1) pour savoir ce qui nous arrête, et ce qui ne nous arrête pas.
+
+Dans l'ordre où les choses cassent :
+
+1. **Récupérer le nouveau `SPEC-PBC-v1.md`.** `crates/pbc/tests/spec_table.rs` lit la table de B.3 dans ce fichier et
+   la compare à la nôtre : octet, opérande, gaz, effet sur la pile. Il nomme l'opcode ajouté ou le coût modifié. C'est
+   le seul garde-fou pour `Op::ALL` et `Op::from_byte` : sans lui, un opcode oublié dans ces deux listes se décode
+   en `BadOpcode` et tous les autres tests passent (c'est ce que la répétition a montré).
+2. **`crates/pbc/src/op.rs`** : la variante de `Op`, `ALL` et sa longueur, `from_byte`, puis `info` et `stack_effect`,
+   que le compilateur réclame.
+3. **`crates/pbc/src/instr.rs`** : la variante de `Instr`, puis `op`, `decode` et `encode`, que le compilateur
+   réclame tous les trois (aucun n'a de bras `_`).
+4. **`crates/vm/src/machine.rs`** : l'exécution, réclamée par le compilateur.
+5. **`crates/verify/src/lib.rs`** : la suite de l'instruction, réclamée par le compilateur. Un saut nouveau ne peut pas
+   passer pour une instruction qui continue.
+6. **Les nombres écrits à la main** : `43` dans `crates/pbc/tests/decode.rs` (deux tests) et dans les commentaires de
+   `op.rs`.
+7. **La version** : `SPEC_VERSION` dans `crates/pbc/src/lib.rs`, seul endroit du code ; puis les tests qui écrivent
+   `1.9.0` en dur (`crates/exec/tests/`, `crates/pbc/tests/smoke.rs`) et les `expected.json` de `interop/`.
+
+Ce qui suit tout seul : l'assembleur et le désassembleur prennent le mnémonique dans `info`, et les générateurs de
+programmes des tests de propriétés tirent dans `Op::ALL`. Avec ces sept points, `MIN` s'assemblait, s'exécutait et
+passait le vérificateur.
+
+Ce que la répétition ne couvre pas : un changement de sémantique d'un opcode existant, que seuls les cas du corpus
+montrent, et un changement du protocole de l'annexe K.
+
 ## Les invariants
 
 Où chacun des six invariants du README (§1) est garanti dans le code, et quel test le prouve.
@@ -87,4 +117,4 @@ Où chacun des six invariants du README (§1) est garanti dans le code, et quel 
 | 3. Atomicité du tour | `Arena::play_turn` (`crates/arena/src/turn.rs`) prend `snapshot = self.world.clone()` avant la machine et remet `self.world = snapshot` après une faute ; le gaz, la trace et l'action tentée vont quand même au journal. La VM, elle, ne restaure rien : elle rend la mémoire telle quelle dans le `Report`. | `a_fault_restores_the_agent_and_the_world` et `a_fault_still_costs_the_turn_energy` (`crates/arena/tests/rules.rs`) ; `writes_before_a_fault_stay_in_the_report` (`crates/vm/tests/memory.rs`) ; D-011 |
 | 4. Isolation | `Memory = [i64; MEM_SIZE]` (`crates/vm/src/lib.rs`). `Machine::cell` (`crates/vm/src/machine.rs`) : une adresse dépilée (`LOADX`, `STOREX`) passe par `usize::try_from` puis `mem.get_mut`, sinon `OutOfBounds`. L'immédiat de `LOAD`/`STORE` est un `u8`, donc toujours dans `0..=255`. | `addresses_outside_0_255_are_out_of_bounds` et `missing_operands_underflow_before_bounds_are_checked` (`crates/vm/tests/memory.rs`) |
 | 5. Absence de panic | `unsafe_code = "forbid"`, et `unwrap_used`, `expect_used`, `panic` en `deny` pour tout le workspace (`Cargo.toml`) ; en plus `indexing_slicing` et `arithmetic_side_effects` dans `pbc` et `vm` (leur `lib.rs`, D-001). `Program::load` (`crates/pbc/src/program.rs`) vérifie `MAX_CONSTANTS` et `MAX_CODE_LEN` avant d'allouer, et `read_frame` (`crates/exec/src/frame.rs`) vérifie la longueur annoncée avant d'allouer. | `load_never_panics_on_arbitrary_bytes`, `a_corrupted_byte_never_panics`, `decode_never_panics` (`crates/pbc/tests/props.rs`) ; `arbitrary_bytes_never_crash_the_server` (`crates/exec/tests/props.rs`) ; les cibles `fuzz/fuzz_targets/{load,execute,connection}.rs` et leurs campagnes (D-012) |
-| 6. Coût annoncé | Une seule table de gaz, `Op::info` (`crates/pbc/src/op.rs`), lue par `Op::gas` et `Instr::gas`. `Machine::run` ne facture que `instr.gas()`, et ni `pbc` ni `vm` ne lisent l'horloge. | `gas_table_matches_b3` et `every_opcode_decodes_and_carries_its_gas` (`crates/pbc/tests/decode.rs`) ; `a_larger_budget_never_changes_a_run_that_did_not_run_out` (`crates/vm/tests/props.rs`) ; le `gas_used` comparé dans chaque cas du corpus (`crates/corpus/src/check.rs`) |
+| 6. Coût annoncé | Une seule table de gaz, `Op::info` (`crates/pbc/src/op.rs`), lue par `Op::gas` et `Instr::gas`. `Machine::run` ne facture que `instr.gas()`, et ni `pbc` ni `vm` ne lisent l'horloge. | `gas_table_matches_b3` et `every_opcode_decodes_and_carries_its_gas` (`crates/pbc/tests/decode.rs`) ; `our_opcode_table_is_the_one_the_spec_prints`, qui relit la table dans la spec (`crates/pbc/tests/spec_table.rs`) ; `a_larger_budget_never_changes_a_run_that_did_not_run_out` (`crates/vm/tests/props.rs`) ; le `gas_used` comparé dans chaque cas du corpus (`crates/corpus/src/check.rs`) |
