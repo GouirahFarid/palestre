@@ -82,6 +82,35 @@ Les tests proposés, dans `crates/arena/tests/tournament.rs` :
 
 Et un test de la ligne de commande : le tableau affiché, et le refus de moins de deux agents.
 
+L'assistant a ensuite écrit le code (`crates/arena/src/tournament.rs`, `crates/palestre/src/tournament.rs`, la
+sous-commande dans `main.rs`), les deux agents (`agents/hoarder.agon`, `agents/sweeper.agon`) et les tests. Deux écarts
+à cette proposition, et trois erreurs de sa part, toutes sur les règles du jeu et non sur le code du tournoi :
+
+- un huitième test, `fewer_than_two_entrants_play_nothing` : la fonction de la crate accepte zéro ou un inscrit et ne
+  joue rien. C'est la ligne de commande qui en exige deux ;
+- `--details` n'était pas dans la proposition : une ligne par match, avec sa carte et sa graine ;
+- première erreur : le commentaire du premier `hoarder` disait qu'errer ne coûte rien de plus qu'attendre. C'est faux :
+  un `MOVE` réussi coûte 1 d'énergie en plus du tour (E.4). L'assistant l'a vu en lisant le résultat d'un match, où
+  l'agent mourait au tour 73 au lieu de dépasser le tour 100. `hoarder` attend maintenant sous 30 d'énergie ;
+- deuxième erreur : un test affirmait que l'agent inerte ne gagne jamais. Il a échoué : sur une petite carte et avec
+  peu d'énergie, l'inerte survit à ceux qui s'épuisent à marcher, et un mort lâche tout ce qu'il porte (E.5). Le test
+  ne dit plus qui gagne ;
+- troisième erreur, même cause : un test attendait les rangs `1, 1, 3` pour deux programmes identiques et un inerte. Ils
+  valaient `1, 2, 2`, l'inerte étant premier. Le test accepte maintenant les deux, et vérifie seulement que les deux
+  programmes identiques partagent leur rang.
+
+Dans les trois cas c'est le test ou l'agent qui a été corrigé, pas le tournoi.
+
+Ce que l'assistant a lancé, et ses résultats : `cargo test --workspace` passe (312 tests, soit 11 de plus : 8 dans
+`crates/arena/tests/tournament.rs`, 3 dans `crates/palestre/tests/cli_tournament.rs`), `cargo clippy --workspace
+--all-targets -- -D warnings` et `cargo fmt --check` aussi. Les trois agents écrits en agon passent `palestre verify`
+(« aucune faute structurelle possible »). Un tournoi des quatre agents sur 50 graines, soit 600 matches, prend 0,2 s
+sur la machine de développement : c'est la mesure qui écarte l'option D pour l'instant. Sur 5 graines et la carte par
+défaut, le classement est `sweeper` (48 points), `hoarder` (40), `harvester` (32), `idler` (0).
+
+Ce que ces tests ne montrent pas : que le barème 2-1-0 et le départage choisis sont « justes ». Ce sont des
+conventions ; les tests vérifient qu'elles sont appliquées, et que ni le nom ni l'ordre d'inscription ne comptent.
+
 Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
