@@ -1,14 +1,18 @@
 //! Le serveur de l'annexe K : séquentiel par défaut (D-008), une connexion après l'autre, ou un thread par connexion
-//! (D-013). Dans les deux cas, chaque connexion a ses propres sessions.
+//! (D-013), ou une seule connexion à travers deux fichiers (D-017). Dans tous les cas, chaque connexion a ses propres
+//! sessions.
 //!
 //! Machine d'états d'une connexion (K.4) : `Greeting` n'accepte que `OPEN`, `Idle` accepte `SUBMIT` et `EXEC`, et
-//! `Executing` n'accepte que la réplique du rappel en cours.
+//! `Executing` n'accepte que la réplique du rappel en cours. Elle ne connaît que le trait `Channel` : le codage,
+//! binaire ou texte, est en dessous.
 
 use std::convert::Infallible;
 use std::fmt;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::num::NonZeroU16;
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -18,11 +22,13 @@ use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 use vm::{Machine, Memory, Step};
 
-use crate::frame::{CLIENT_MAX_LEN, Frame, FrameError, FrameType, read_frame, write_frame};
+use crate::channel::{BinaryChannel, Channel};
+use crate::frame::{CLIENT_MAX_LEN, Frame, FrameError, FrameType};
 use crate::message::{
     self, ActReq, Acted, Drew, ErrorCode, ErrorMsg, Exec, Open, RandReq, Ready, ResultMsg,
     SenseReq, Sensed, Session, valid_session_id,
 };
+use crate::text::{CLIENT_MAX_LINE, TextChannel};
 
 /// La seule version du protocole gérée (K.3).
 const PROTO: u32 = 1;
@@ -126,15 +132,39 @@ fn serve_one(mut stream: TcpStream, config: &ServerConfig) {
     eprintln!("palestre exec : {peer} : {end}");
 }
 
-/// Toute la vie d'une connexion. Générique pour être testée et fuzzée en mémoire (T14).
+/// Toute la vie d'une connexion binaire sur un flux unique : TCP, ou la mémoire des tests et du fuzzing (T14).
 pub fn handle_connection<S: Read + Write>(stream: &mut S, config: &ServerConfig) -> ConnectionEnd {
+    handle_channel(&mut BinaryChannel::new(stream, CLIENT_MAX_LEN), config)
+}
+
+/// La même connexion, quel que soit son codage (D-017) : la machine d'états de K.4 ne voit que des messages.
+pub fn handle_channel<C: Channel>(channel: &mut C, config: &ServerConfig) -> ConnectionEnd {
     let mut connection = Connection {
         config,
         sessions: Vec::new(),
         next_id: 1,
     };
-    let Err(end) = connection.run(stream);
+    let Err(end) = connection.run(channel);
     end
+}
+
+/// `palestre exec --in <input> --out <output>` : une seule connexion, en codage texte, à travers deux fichiers ou
+/// tubes nommés (K.0). `input` est ouvert en lecture d'abord, puis `output` en écriture sans troncature : c'est
+/// l'ordre normatif, qui évite l'interblocage sur des tubes nommés. Aucun délai de lecture ici : un fichier n'en a
+/// pas, et un client muet ne bloque que ce processus (D-008, D-017).
+pub fn serve_files(
+    input: &Path,
+    output: &Path,
+    config: &ServerConfig,
+) -> io::Result<ConnectionEnd> {
+    let reader = File::open(input)?;
+    let writer = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(output)?;
+    let mut channel = TextChannel::new(reader, writer, CLIENT_MAX_LINE);
+    Ok(handle_channel(&mut channel, config))
 }
 
 struct Connection<'c> {
@@ -146,18 +176,18 @@ struct Connection<'c> {
 
 impl Connection<'_> {
     /// Ne rend la main que quand la connexion se termine.
-    fn run<S: Read + Write>(&mut self, stream: &mut S) -> Result<Infallible, ConnectionEnd> {
-        self.greet(stream)?;
+    fn run<C: Channel>(&mut self, channel: &mut C) -> Result<Infallible, ConnectionEnd> {
+        self.greet(channel)?;
         loop {
-            let frame = receive(stream)?;
+            let frame = receive(channel)?;
             match frame.kind {
-                FrameType::Submit => self.submit(stream, &frame.payload)?,
-                FrameType::Exec => self.exec(stream, &frame.payload)?,
+                FrameType::Submit => self.submit(channel, &frame.payload)?,
+                FrameType::Exec => self.exec(channel, &frame.payload)?,
                 other => {
                     return reject(
-                        stream,
+                        channel,
                         ErrorCode::UnexpectedMessage,
-                        format!("{} interdit hors d'une exécution", name(other)),
+                        format!("{} interdit hors d'une exécution", other.name()),
                     );
                 }
             }
@@ -165,19 +195,19 @@ impl Connection<'_> {
     }
 
     /// `Greeting` : `OPEN`, puis `READY`.
-    fn greet<S: Read + Write>(&self, stream: &mut S) -> Result<(), ConnectionEnd> {
-        let frame = receive(stream)?;
+    fn greet<C: Channel>(&self, channel: &mut C) -> Result<(), ConnectionEnd> {
+        let frame = receive(channel)?;
         if frame.kind != FrameType::Open {
             return reject(
-                stream,
+                channel,
                 ErrorCode::UnexpectedMessage,
-                format!("OPEN attendu, {} reçu", name(frame.kind)),
+                format!("OPEN attendu, {} reçu", frame.kind.name()),
             );
         }
-        let open: Open = parse(stream, &frame.payload)?;
+        let open: Open = parse(channel, &frame.payload)?;
         if open.proto != PROTO {
             return reject(
-                stream,
+                channel,
                 ErrorCode::BadProto,
                 format!("proto {} non géré, seul {PROTO} l'est", open.proto),
             );
@@ -188,21 +218,21 @@ impl Connection<'_> {
             spec_version: SPEC_VERSION.to_string(),
             sessions_max: self.config.sessions_max,
         };
-        send(stream, FrameType::Ready, &ready)
+        send(channel, FrameType::Ready, &ready)
     }
 
     /// `SUBMIT` : le programme doit se charger (sinon la connexion se ferme), puis il faut une place libre (sinon un
     /// refus qui laisse la connexion ouverte).
-    fn submit<S: Write>(&mut self, stream: &mut S, bytes: &[u8]) -> Result<(), ConnectionEnd> {
+    fn submit<C: Channel>(&mut self, channel: &mut C, bytes: &[u8]) -> Result<(), ConnectionEnd> {
         let program = match Program::load(bytes) {
             Ok(program) => program,
-            Err(error) => return reject(stream, ErrorCode::BadProgram, error.to_string()),
+            Err(error) => return reject(channel, ErrorCode::BadProgram, error.to_string()),
         };
         let full =
             u32::try_from(self.sessions.len()).map_or(true, |n| n >= self.config.sessions_max);
         if full {
             return send_error(
-                stream,
+                channel,
                 ErrorCode::TooManySessions,
                 format!("{} sessions déjà ouvertes", self.sessions.len()),
             );
@@ -218,22 +248,22 @@ impl Connection<'_> {
             code_len: u32::try_from(program.code().len()).unwrap_or(u32::MAX),
         };
         self.sessions.push((id, program));
-        send(stream, FrameType::Session, &session)
+        send(channel, FrameType::Session, &session)
     }
 
     /// `EXEC`, validé dans l'ordre de D-007 : forme et identifiant, `mem`, `budget`, puis l'existence de la session.
-    fn exec<S: Read + Write>(&self, stream: &mut S, payload: &[u8]) -> Result<(), ConnectionEnd> {
-        let request: Exec = parse(stream, payload)?;
+    fn exec<C: Channel>(&self, channel: &mut C, payload: &[u8]) -> Result<(), ConnectionEnd> {
+        let request: Exec = parse(channel, payload)?;
         if !valid_session_id(&request.session) {
             return reject(
-                stream,
+                channel,
                 ErrorCode::BadFrame,
                 "session hors des bornes de K.4 (1 à 64 caractères dans [A-Za-z0-9_-])",
             );
         }
         let Ok(mem) = Memory::try_from(request.mem.as_slice()) else {
             return reject(
-                stream,
+                channel,
                 ErrorCode::BadMemory,
                 format!(
                     "`mem` a {} valeurs au lieu de {}",
@@ -244,26 +274,26 @@ impl Connection<'_> {
         };
         let Some(budget) = u16::try_from(request.budget).ok().and_then(NonZeroU16::new) else {
             return reject(
-                stream,
+                channel,
                 ErrorCode::BadBudget,
                 format!("budget {} hors de 1..=65535", request.budget),
             );
         };
         let Some((_, program)) = self.sessions.iter().find(|(id, _)| *id == request.session) else {
             return send_error(
-                stream,
+                channel,
                 ErrorCode::NoSuchSession,
                 format!("session `{}` inconnue sur cette connexion", request.session),
             );
         };
-        execute(stream, program, mem, budget)
+        execute(channel, program, mem, budget)
     }
 }
 
 /// `Executing` : chaque rappel de la machine devient un aller-retour avec le client (K.6). Le `RESULT` n'est envoyé
 /// que si tous les rappels ont abouti.
-fn execute<S: Read + Write>(
-    stream: &mut S,
+fn execute<C: Channel>(
+    channel: &mut C,
     program: &Program,
     mem: Memory,
     budget: NonZeroU16,
@@ -272,81 +302,84 @@ fn execute<S: Read + Write>(
     loop {
         step = match step {
             Step::Done(report) => {
-                return send(stream, FrameType::Result, &ResultMsg::from_report(&report));
+                return send(channel, FrameType::Result, &ResultMsg::from_report(&report));
             }
             Step::Sense(call) => {
-                send(stream, FrameType::Sense, &SenseReq { k: call.k() })?;
-                let sensed: Sensed = reply(stream, FrameType::Sensed)?;
+                send(channel, FrameType::Sense, &SenseReq { k: call.k() })?;
+                let sensed: Sensed = reply(channel, FrameType::Sensed)?;
                 match sensed.to_answer() {
                     Ok(answer) => call.answer(answer),
-                    Err(error) => return reject(stream, ErrorCode::BadFrame, error.to_string()),
+                    Err(error) => return reject(channel, ErrorCode::BadFrame, error.to_string()),
                 }
             }
             Step::Act(call) => {
-                send(stream, FrameType::Act, &ActReq::from_action(call.action()))?;
-                let acted: Acted = reply(stream, FrameType::Acted)?;
+                send(channel, FrameType::Act, &ActReq::from_action(call.action()))?;
+                let acted: Acted = reply(channel, FrameType::Acted)?;
                 call.answer(acted.ok)
             }
             Step::Rand(call) => {
-                send(stream, FrameType::Rand, &RandReq {})?;
-                let drew: Drew = reply(stream, FrameType::Drew)?;
+                send(channel, FrameType::Rand, &RandReq {})?;
+                let drew: Drew = reply(channel, FrameType::Drew)?;
                 call.answer(drew.value)
             }
         };
     }
 }
 
-/// Lit la trame suivante. Un type inconnu ou une longueur hors borne donne `bad_frame` (K.2) ; une coupure ferme la
-/// connexion sans `ERROR` (K.8).
-fn receive<S: Read + Write>(stream: &mut S) -> Result<Frame, ConnectionEnd> {
-    match read_frame(stream, CLIENT_MAX_LEN) {
+/// Lit le message suivant. Un type ou un nom inconnu, une longueur hors borne, une ligne mal formée donnent
+/// `bad_frame` (K.2) ; une coupure ferme la connexion sans `ERROR` (K.8).
+fn receive<C: Channel>(channel: &mut C) -> Result<Frame, ConnectionEnd> {
+    match channel.recv() {
         Ok(frame) => Ok(frame),
         Err(FrameError::Closed) => Err(ConnectionEnd::Closed),
         Err(FrameError::Io(error)) => Err(ConnectionEnd::Io(error)),
-        Err(error @ (FrameError::UnknownType(_) | FrameError::TooLong { .. })) => {
-            reject(stream, ErrorCode::BadFrame, error.to_string())
-        }
+        Err(
+            error @ (FrameError::UnknownType(_)
+            | FrameError::TooLong { .. }
+            | FrameError::LineTooLong { .. }
+            | FrameError::Malformed(_)),
+        ) => reject(channel, ErrorCode::BadFrame, error.to_string()),
     }
 }
 
 /// La réplique exacte du rappel en cours, sinon `unexpected_message` (K.4).
-fn reply<S: Read + Write, T: DeserializeOwned>(
-    stream: &mut S,
+fn reply<C: Channel, T: DeserializeOwned>(
+    channel: &mut C,
     expected: FrameType,
 ) -> Result<T, ConnectionEnd> {
-    let frame = receive(stream)?;
+    let frame = receive(channel)?;
     if frame.kind != expected {
         return reject(
-            stream,
+            channel,
             ErrorCode::UnexpectedMessage,
-            format!("{} attendu, {} reçu", name(expected), name(frame.kind)),
+            format!("{} attendu, {} reçu", expected.name(), frame.kind.name()),
         );
     }
-    parse(stream, &frame.payload)
+    parse(channel, &frame.payload)
 }
 
 /// Un JSON invalide donne `bad_frame` (K.8).
-fn parse<S: Write, T: DeserializeOwned>(
-    stream: &mut S,
+fn parse<C: Channel, T: DeserializeOwned>(
+    channel: &mut C,
     payload: &[u8],
 ) -> Result<T, ConnectionEnd> {
     message::from_json(payload)
-        .or_else(|error| reject(stream, ErrorCode::BadFrame, error.to_string()))
+        .or_else(|error| reject(channel, ErrorCode::BadFrame, error.to_string()))
 }
 
-fn send<S: Write, T: Serialize>(
-    stream: &mut S,
+fn send<C: Channel, T: Serialize>(
+    channel: &mut C,
     kind: FrameType,
     msg: &T,
 ) -> Result<(), ConnectionEnd> {
     let payload =
         message::to_json(msg).map_err(|error| ConnectionEnd::Io(io::Error::other(error)))?;
-    write_frame(stream, kind, &payload).map_err(ConnectionEnd::Io)
+    channel.send(kind, &payload).map_err(ConnectionEnd::Io)
 }
 
 /// Envoie une `ERROR` qui laisse la connexion ouverte (`too_many_sessions`, `no_such_session`).
-fn send_error<S: Write>(
-    stream: &mut S,
+fn send_error<C: Channel>(
+    channel: &mut C,
     code: ErrorCode,
     message: impl Into<String>,
 ) -> Result<(), ConnectionEnd> {
@@ -354,12 +387,12 @@ fn send_error<S: Write>(
         code,
         message: message.into(),
     };
-    send(stream, FrameType::Error, &error)
+    send(channel, FrameType::Error, &error)
 }
 
 /// Envoie une `ERROR` qui ferme la connexion, et rend la fin correspondante.
-fn reject<S: Write, T>(
-    stream: &mut S,
+fn reject<C: Channel, T>(
+    channel: &mut C,
     code: ErrorCode,
     message: impl Into<String>,
 ) -> Result<T, ConnectionEnd> {
@@ -367,11 +400,6 @@ fn reject<S: Write, T>(
         code.closes_connection(),
         "{code:?} ne ferme pas la connexion"
     );
-    send_error(stream, code, message)?;
+    send_error(channel, code, message)?;
     Err(ConnectionEnd::Refused(code))
-}
-
-/// Le nom d'une trame tel que K.3 l'écrit : `OPEN`, `SENSED`…
-fn name(kind: FrameType) -> String {
-    format!("{kind:?}").to_uppercase()
 }
