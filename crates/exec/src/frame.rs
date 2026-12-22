@@ -107,11 +107,16 @@ pub enum FrameError {
 }
 
 /// Lit une trame entière. La longueur annoncée est comparée à `max_len` avant toute allocation (K.2).
+///
+/// L'octet de type est lu seul, et jugé avant la longueur : un pair qui n'envoie qu'un octet hors de `0x11..=0x1D`
+/// est refusé tout de suite, sans attendre quatre octets qui ne viendront peut-être jamais.
 pub fn read_frame<R: Read>(reader: &mut R, max_len: u32) -> Result<Frame, FrameError> {
-    let mut header = [0; 5];
-    read_all(reader, &mut header)?;
-    let [kind, len @ ..] = header;
+    let mut kind = [0; 1];
+    read_all(reader, &mut kind)?;
+    let [kind] = kind;
     let kind = FrameType::from_byte(kind).ok_or(FrameError::UnknownType(kind))?;
+    let mut len = [0; 4];
+    read_all(reader, &mut len)?;
     let len = u32::from_be_bytes(len);
     if len > max_len {
         return Err(FrameError::TooLong { len, max: max_len });

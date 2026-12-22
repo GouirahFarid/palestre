@@ -54,7 +54,7 @@ impl<S: Read + Write> Client<S> {
     /// `OPEN` → `READY` sur un flux déjà ouvert.
     pub fn over(mut stream: S) -> Result<Client<S>, ClientError> {
         let open = Open {
-            proto: PROTO,
+            proto: i64::from(PROTO),
             client: Some("palestre".to_string()),
         };
         send(&mut stream, FrameType::Open, &open)?;
