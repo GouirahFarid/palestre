@@ -42,6 +42,15 @@ boucle:
     JMP boucle
 ";
 
+/// Une boucle qui trace à chaque passage : 13 107 valeurs avec tout le gaz. C'est la charge qui a besoin de la trace.
+const TRACE: &str = "
+boucle:
+    JUMPDEST
+    PUSHI16 7
+    TRACE
+    JMP boucle
+";
+
 /// Un monde figé : chaque capteur a sa valeur, toute action réussit, `RAND` rend toujours 0.
 struct World {
     sensors: [i64; 16],
@@ -72,6 +81,7 @@ fn benches(c: &mut Criterion) {
     let read = |path: &str| std::fs::read_to_string(format!("{root}/{path}")).unwrap();
     let compute = asm::assemble(COMPUTE).unwrap();
     let memory = asm::assemble(MEMORY).unwrap();
+    let trace = asm::assemble(TRACE).unwrap();
     let harvester = asm::assemble(&read("agents/harvester.asm")).unwrap();
     let idler = asm::assemble(&read("agents/idler.asm")).unwrap();
 
@@ -90,11 +100,21 @@ fn benches(c: &mut Criterion) {
     c.bench_function("chargement du recolteur", |b| {
         b.iter(|| Program::load(black_box(&bytes)).unwrap())
     });
+    // Le plus gros programme que A.1 autorise : ce qu'un `SUBMIT` peut coûter au serveur.
+    let largest = Program::new(Vec::new(), vec![0x02; pbc::MAX_CODE_LEN])
+        .unwrap()
+        .to_bytes();
+    c.bench_function("chargement de 65535 octets de code", |b| {
+        b.iter(|| Program::load(black_box(&largest)).unwrap())
+    });
     c.bench_function("calcul, 65535 de gaz", |b| {
         b.iter(|| turn(&compute, u16::MAX, &mut empty))
     });
     c.bench_function("memoire, 65535 de gaz", |b| {
         b.iter(|| turn(&memory, u16::MAX, &mut empty))
+    });
+    c.bench_function("trace, 65535 de gaz", |b| {
+        b.iter(|| turn(&trace, u16::MAX, &mut empty))
     });
     c.bench_function("recolteur, un tour (budget 1000)", |b| {
         b.iter(|| turn(&harvester, 1000, &mut blocked))
