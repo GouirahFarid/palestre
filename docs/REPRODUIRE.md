@@ -146,6 +146,53 @@ palestre corpus interop                          # 7/7 cas conformes
 palestre corpus interop --server <hôte:port>     # contre le serveur d'un autre groupe
 ```
 
+### `palestre fuzz` : le fuzzing différentiel
+
+Des programmes tirés d'une graine, exécutés par notre machine, puis par une autre (D-020). **Ce que fait notre machine
+sert de résultat attendu : une divergence dit que les deux machines diffèrent, pas laquelle a tort.**
+
+Contre un serveur `palestre exec`, le nôtre ou celui d'un autre groupe :
+
+```bash
+palestre exec --listen 127.0.0.1:9000 &
+palestre fuzz --server 127.0.0.1:9000 --seed 1 --cases 5000
+```
+
+```
+graine 1, cas 0 à 4999, contre 127.0.0.1:9000
+5000 cas, 12187 exécutions, 439 refus de chargement : aucune divergence
+```
+
+La commande s'arrête à la première divergence, avec le code de sortie 1. Le cas est réduit, affiché, et écrit dans
+`fuzz-divergences/edge/` (ou sous `--out`). Voici ce qu'elle affiche contre une copie de notre serveur faussée exprès,
+où `MOD` rend un reste du signe du diviseur :
+
+```
+672 cas, 1679 exécutions, 48 refus de chargement : aucune divergence avant le cas 672
+DIVERGENCE  fuzz-s1-000672 [exec 0] : trace [0, 63, -5] au lieu de [0, -1, -5]
+            (ce que fait le serveur, au lieu de ce que fait notre machine)
+réduit      fuzz-s1-000672 [exec 0] : trace [57] au lieu de [-7]
+            code de 39 octet(s), réduit à 7
+            |     SENSE 112       ; 0x0000
+            |     PUSHI16 64      ; 0x0002
+            |     MOD             ; 0x0005
+            |     TRACE           ; 0x0006
+écrit dans  fuzz-divergences/edge/fuzz-s1-000672
+pour reprendre après ce cas : --seed 1 --first 673
+```
+
+Le dossier écrit est un cas ordinaire (`corpus/FORMAT.md`) : l'autre groupe le rejoue avec le `demo-exec.py` du sujet,
+sans notre code. Il ne rejoint `interop/` qu'une fois la clause relue ensemble (D-005).
+
+Sans accès au serveur d'en face, on écrit les cas et on les lui donne :
+
+```bash
+palestre fuzz --emit cas-generes --seed 7 --cases 300
+python3 scripts/demo-exec.py --mode fifo --palestre <leur binaire> check cas-generes/
+```
+
+Le cas numéro `i` de la graine `s` ne dépend que de `(s, i)` : `--seed s --first i --cases 1` le retrouve seul.
+
 ### `palestre asm` et `palestre disasm` : l'assembleur
 
 ```bash
@@ -255,7 +302,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 326 tests, dont 14 propriétés proptest
+cargo test --workspace                          # 341 tests, dont 14 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 

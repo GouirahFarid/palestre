@@ -120,6 +120,76 @@ Trois limites, à écrire ici et dans la documentation :
 - **sans le serveur d'un autre groupe, le bonus n'est pas démontré jusqu'au bout.** Ce que nous pourrons montrer :
   l'outil, les machines fausses qu'il attrape, et zéro divergence entre notre VM et notre propre serveur.
 
+L'assistant a ensuite écrit le code : le générateur et la réduction (`crates/corpus/src/fuzz.rs`), l'écriture d'un
+cas sur disque (`crates/corpus/src/write.rs`), la commande (`crates/palestre/src/fuzz.rs`), et les tests
+(`crates/corpus/tests/fuzz.rs`, `crates/palestre/tests/cli_fuzz.rs`). Cinq écarts à cette proposition, et six erreurs
+de sa part.
+
+Les écarts :
+
+- **la réduction retire des tranches, pas des octets un à un** (voir la quatrième erreur), et elle vide aussi la table
+  de constantes quand le programme réduit ne s'en sert plus ;
+- la hauteur de pile suivie par le générateur **repart de zéro à chaque `JUMPDEST`** : on y arrive par un saut, donc
+  sans savoir ce que la pile contient. Avant cela elle supposait un code exécuté de haut en bas (première erreur) ;
+- un programme qui finit par `HALT` trace d'abord jusqu'à quatre valeurs de la pile : ce qui reste sur la pile ne
+  figure pas dans un `RESULT` (K.3), et une valeur fausse qui n'est jamais tracée ni rangée ne se voit pas ;
+- une machine fausse de plus dans les tests : celle qui ne prélève pas le gaz d'un `DIV` qui faute (B.2) ;
+- `scripts/demo.sh` confronte 2000 cas à notre propre serveur, et `fuzz-divergences/` est ignoré par git.
+
+Les erreurs :
+
+- **le premier générateur fabriquait des programmes qui mouraient tout de suite.** L'assistant ne l'a vu qu'en comptant
+  ce que les 3000 premiers cas faisaient : 26 de gaz en moyenne, 0,7 rappel, et 572 exécutions sans faute sur 7569.
+  Trois causes : une table de constantes vide une fois sur cinq, donc tout `CONST` en faute ; une hauteur de pile
+  fausse après chaque saut ; un octet quelconque dans presque un programme sur deux. Après correction : 90 de gaz en
+  moyenne, 2,3 rappels, 1370 exécutions sans faute sur 7276 ;
+- un test affirmait qu'avec un budget de `g` le résultat est le même qu'avec le budget de départ. C'est faux pour un
+  programme qui lit son gaz restant (`GAS`). Le test écarte maintenant ces programmes ; le générateur n'a pas changé ;
+- `Truncated` n'était atteinte par aucun programme : chaque instruction générée était complète. Le générateur retire
+  maintenant parfois le dernier octet du code. C'est le test 9 qui l'a montré ;
+- **la première réduction retirait un octet à la fois et s'arrêtait à 84 octets** là où 7 suffisent : retirer un octet
+  décale la cible de chaque saut qui l'enjambe, le programme faute plus tôt, et la divergence disparaît. Retirer des
+  tranches de plus en plus courtes emporte une boucle avec son saut ;
+- un test exigeait que chaque opcode confondu soit trouvé en moins de 500 cas. `SWAP` lu comme `OVER` en demandait 1464
+  avec le premier générateur : les deux laissent les mêmes valeurs aux deux premières places, seule la profondeur
+  change. La borne était arbitraire ; elle vaut maintenant 1500, et la mesure est ci-dessous ;
+- `u16::cast_signed`, plus récente que Rust 1.85 : `clippy` l'a refusée (`incompatible_msrv`).
+
+Ce que l'assistant a lancé, et ses résultats :
+
+- `cargo test --workspace` passe (341 tests, soit 15 de plus : 11 dans `crates/corpus/tests/fuzz.rs`, 4 dans
+  `crates/palestre/tests/cli_fuzz.rs`), `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` et
+  `cargo +1.85 check` aussi ;
+- **les 43 opcodes confondus sont tous trouvés** (graine 2026) : 42 en 111 cas au plus, `SWAP` lu comme `OVER` au cas
+  341 ;
+- les six autres machines fausses sont trouvées, chacune sur le champ attendu : `mem`, `act`, `gas_used`, les rappels,
+  et deux fois le refus de chargement ;
+- sur les 3000 premiers cas de la graine 2026 : 266 refus de chargement ; les quinze fautes d'exécution apparaissent
+  toutes comme résultat d'une première exécution, de `Truncated` (17 fois) à `OutOfGas` (362 fois), et 720 premières
+  exécutions finissent sans faute ;
+- 5000 cas contre notre propre serveur, à travers TCP : 12 187 exécutions, 439 refus, aucune divergence, en 2,8 s ;
+- 300 cas écrits par `--emit`, puis rejoués par le `demo-exec.py` du sujet contre notre binaire : 300/300 conformes en
+  mode `tcp` et en mode `fifo`. C'est leur lecteur qui a relu nos fichiers, pas le nôtre ;
+- **trois copies de notre serveur, faussées exprès hors du dépôt,** chacune en une ligne de `crates/vm/src/machine.rs`,
+  puis `palestre fuzz --server … --seed 1` :
+
+| Erreur glissée dans la copie                         | Trouvée au cas | Code du cas | Après réduction |
+|------------------------------------------------------|----------------|-------------|-----------------|
+| le compte d'un décalage est pris modulo 64 (B.6)     | 10             | 57 octets   | 10 octets       |
+| `MOD` rend un reste du signe du diviseur             | 672            | 39 octets   | 7 octets        |
+| `SAR` hors de `0..=63` rend 0 pour un négatif (B.6)  | 182            | 92 octets   | 16 octets       |
+
+  Chaque cas réduit, rejoué par `demo-exec.py`, diverge contre la copie fausse et passe contre notre binaire.
+
+Ce que ces résultats ne montrent pas :
+
+- **aucun serveur d'un autre groupe n'a été confronté.** Les machines d'en face sont toutes les nôtres, faussées par
+  l'assistant, qui savait donc quoi chercher en écrivant le générateur. Les trois copies ont été choisies après coup,
+  mais par la même main ;
+- `MOD` au signe faux n'est trouvé qu'au cas 672 : une erreur qui demande deux valeurs précises peut demander des
+  milliers de cas, et rien ne dit combien ;
+- la réduction s'arrête à un minimum local : 16 octets pour `SAR`, avec une boucle dont elle n'a pas su se passer.
+
 Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
