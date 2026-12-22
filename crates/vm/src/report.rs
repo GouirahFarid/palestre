@@ -1,5 +1,7 @@
 //! Le compte-rendu d'un tour : exactement le `RESULT` de l'annexe K.3, sous forme typée.
 
+use alloc::vec::Vec;
+
 use pbc::Fault;
 
 use crate::Memory;

@@ -1,5 +1,7 @@
 //! Instructions décodées, et décodage à la volée à n'importe quel décalage du code (B.2, A.3, D-003).
 
+use alloc::vec::Vec;
+
 use crate::{Fault, Op};
 
 /// Une instruction décodée. Chaque opérande a son type exact : un `PUSHI16` porte un `i16`, un `LOAD` un `u8`, et

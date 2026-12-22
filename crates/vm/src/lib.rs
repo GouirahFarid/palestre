@@ -1,6 +1,12 @@
 //! Machine virtuelle `PBC v1` : exécute un tour d'un programme chargé (annexe B).
+//!
+//! Sans `std` (D-021) : la machine ne peut nommer ni horloge, ni source d'aléa, ni réseau. Tout ce qui vient du
+//! monde passe par `Env`. La trace est un `Vec` de `alloc`.
+#![no_std]
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
+
+extern crate alloc;
 
 mod env;
 mod machine;

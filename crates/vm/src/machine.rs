@@ -1,7 +1,8 @@
 //! La boucle d'un tour (B.2) et l'exécution des instructions : pile, arithmétique (§0, B.6), mémoire, sauts (B.4)
 //! appels, et les rappels `SENSE`, `ACT`, `RAND`, qui suspendent la machine (D-004).
 
-use std::num::NonZeroU16;
+use alloc::vec::Vec;
+use core::num::NonZeroU16;
 
 use pbc::{Fault, Instr, Op, Program, decode};
 
