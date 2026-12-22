@@ -4,4 +4,5 @@ plan/
 /fuzz/target
 /fuzz/corpus
 /fuzz/artifacts
+/fuzz-divergences
 .idea/

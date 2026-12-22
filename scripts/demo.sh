@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rejoue le match de démonstration, un tournoi, le corpus (en local et contre notre serveur) et la suite de tests.
+# Rejoue le match de démonstration, un tournoi, le corpus (en local et contre notre serveur), 2000 cas du fuzzer contre
+# notre serveur, et la suite de tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,6 +36,9 @@ if [ -z "$ADDR" ]; then
     exit 1
 fi
 "$BIN" corpus corpus --server "$ADDR"
+
+echo "== Fuzzing différentiel, notre machine contre palestre exec"
+"$BIN" fuzz --server "$ADDR" --seed 1 --cases 2000 --out "$OUT/fuzz-divergences"
 
 echo "== Suite de tests"
 cargo test --workspace --release

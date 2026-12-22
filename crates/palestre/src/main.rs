@@ -1,5 +1,6 @@
 //! `palestre` : la ligne de commande du projet.
 
+mod fuzz;
 mod run;
 mod tournament;
 
@@ -69,6 +70,27 @@ enum Command {
         /// Adresse d'un serveur `palestre exec` (hôte:port) ; sans elle, les cas tournent dans notre VM.
         #[arg(long)]
         server: Option<String>,
+    },
+    /// Fuzzing différentiel (D-020) : des programmes tirés d'une graine, exécutés par notre machine puis par une autre.
+    Fuzz {
+        /// Adresse d'un serveur `palestre exec` (hôte:port) à confronter à notre machine.
+        #[arg(long, required_unless_present = "emit", conflicts_with = "emit")]
+        server: Option<String>,
+        /// Sans serveur : écrit les cas dans ce dossier, au format de `corpus/FORMAT.md`.
+        #[arg(long)]
+        emit: Option<PathBuf>,
+        /// La graine : la même donne les mêmes cas.
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// Numéro du premier cas.
+        #[arg(long, default_value_t = 0)]
+        first: u64,
+        /// Nombre de cas.
+        #[arg(long, default_value_t = 1000)]
+        cases: u64,
+        /// Dossier où écrire la divergence trouvée, une fois réduite.
+        #[arg(long, default_value = "fuzz-divergences")]
+        out: PathBuf,
     },
     /// Assemble un fichier texte (syntaxe de D-009) en `.pbc`.
     Asm {
@@ -193,6 +215,19 @@ fn main() -> ExitCode {
             }
         }
         Command::Corpus { dir, server } => corpus(&dir, server.as_deref()),
+        Command::Fuzz {
+            server,
+            emit,
+            seed,
+            first,
+            cases,
+            out,
+        } => match (server, emit) {
+            (Some(server), _) => fuzz::against(&server, &out, seed, first, cases),
+            (None, Some(dir)) => fuzz::emit(&dir, seed, first, cases),
+            // `clap` exige l'un des deux.
+            (None, None) => ExitCode::FAILURE,
+        },
         Command::Asm { input, output } => asm(&input, &output),
         Command::Disasm { input } => disasm(&input),
         Command::Compile {
@@ -434,6 +469,21 @@ fn fail(command: &str, path: &Path, error: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
+/// Le serveur `palestre exec` désigné par `server` (hôte:port) ; en cas d'échec, l'erreur est déjà affichée.
+fn remote(command: &str, server: &str) -> Result<Remote, ExitCode> {
+    match server.to_socket_addrs().map(|mut addrs| addrs.next()) {
+        Ok(Some(addr)) => Ok(Remote::new(addr)),
+        Ok(None) => {
+            eprintln!("palestre {command} : {server} ne désigne aucune adresse");
+            Err(ExitCode::FAILURE)
+        }
+        Err(error) => {
+            eprintln!("palestre {command} : adresse {server} : {error}");
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
 /// Une ligne `OK`/`KO` par cas, puis le bilan. Le code de sortie vaut 1 dès qu'un cas échoue.
 fn corpus(dir: &Path, server: Option<&str>) -> ExitCode {
     let cases = match load_corpus(dir) {
@@ -445,16 +495,9 @@ fn corpus(dir: &Path, server: Option<&str>) -> ExitCode {
     };
     let mut backend: Box<dyn Backend> = match server {
         None => Box::new(InProcess),
-        Some(server) => match server.to_socket_addrs().map(|mut addrs| addrs.next()) {
-            Ok(Some(addr)) => Box::new(Remote::new(addr)),
-            Ok(None) => {
-                eprintln!("palestre corpus : {server} ne désigne aucune adresse");
-                return ExitCode::FAILURE;
-            }
-            Err(error) => {
-                eprintln!("palestre corpus : adresse {server} : {error}");
-                return ExitCode::FAILURE;
-            }
+        Some(server) => match remote("corpus", server) {
+            Ok(remote) => Box::new(remote),
+            Err(code) => return code,
         },
     };
     let mut passed = 0usize;
