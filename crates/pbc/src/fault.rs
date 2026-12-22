@@ -1,6 +1,6 @@
 //! Les fautes d'exécution d'un tour (annexe B.5).
 
-use std::fmt;
+use core::fmt;
 
 /// Fautes d'exécution d'un tour (B.5). `BadHeader` n'en fait pas partie : c'est une erreur de chargement, levée avant
 /// toute exécution (`LoadError`, D-002).

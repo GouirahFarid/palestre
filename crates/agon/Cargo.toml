@@ -7,7 +7,7 @@ rust-version.workspace = true
 [dependencies]
 asm.workspace = true
 pbc.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 arena.workspace = true

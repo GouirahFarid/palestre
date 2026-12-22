@@ -3,6 +3,8 @@
 //! Le chargeur accepte n'importe quelle suite d'octets : il rend un `Program` ou une `LoadError`, jamais un `panic`,
 //! et n'alloue jamais plus que ce que les bornes de A.1 autorisent.
 
+use alloc::vec::Vec;
+
 /// Nombre maximal de constantes (annexe A.1).
 pub const MAX_CONSTANTS: usize = 4095;
 /// Taille maximale du code en octets (annexe A.1).

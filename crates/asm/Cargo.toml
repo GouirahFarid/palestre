@@ -6,7 +6,7 @@ rust-version.workspace = true
 
 [dependencies]
 pbc.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 proptest.workspace = true

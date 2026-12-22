@@ -306,6 +306,16 @@ cargo test --workspace                          # 341 tests, dont 14 propriété
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 
+Le moteur (`pbc` et `vm`) compile sans `std`, avec `alloc` seul (D-021). La preuve est une compilation pour une cible
+où `std` n'existe pas, un Cortex-M3 sans système :
+
+```bash
+rustup target add thumbv7m-none-eabi
+cargo build -p pbc -p vm --target thumbv7m-none-eabi
+```
+
+Compilable, pas exécuté : nous n'avons ni carte ni émulateur, et un programme embarqué devrait fournir son allocateur.
+
 Le fuzzing demande la chaîne nightly et `cargo-fuzz`, il ne fait pas partie de la démonstration :
 `cd fuzz && cargo +nightly fuzz run load` (ou `execute`, `connection`). Les campagnes déjà faites sont dans
 `journal/D-012-strategie-de-robustesse.md`.

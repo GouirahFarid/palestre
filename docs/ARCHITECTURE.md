@@ -33,7 +33,9 @@ schéma montre les principales, le tableau les donne toutes :
 | `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016), optimisations (D-019) |
 | `palestre` | toutes            | le binaire : `exec`, `corpus`, `fuzz`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`, `tournament` |
 
-`pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Seul `exec`
+`pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Le
+compilateur le vérifie : les deux crates sont `#![no_std]` avec `alloc` (D-021), `std::net`, `std::fs` et `std::time`
+n'y existent pas, et la CI les compile pour `thumbv7m-none-eabi`, une cible sans `std`. Seul `exec`
 ouvre des sockets et les deux fichiers de `--in`/`--out`, et la seule source d'aléa est le `SplitMix64` de l'arène, tiré d'une graine explicite (D-010).
 
 ## Le trajet d'un `EXEC`
@@ -112,7 +114,7 @@ Où chacun des six invariants du README (§1) est garanti dans le code, et quel 
 
 | Invariant | Où il est garanti | Ce qui le prouve |
 |-----------|-------------------|------------------|
-| 1. Déterminisme | `pbc` et `vm` n'utilisent ni horloge, ni aléa, ni réseau. `RAND` sort de la VM par `Step::Rand` (`crates/vm/src/machine.rs`) : c'est l'environnement qui répond. Dans l'arène, ce générateur est `SplitMix64::new(config.seed)` (`crates/arena/src/rng.rs`, créé dans `Arena::new`). | `execution_is_deterministic` (`crates/vm/tests/props.rs`) ; `matches_are_deterministic_and_their_log_round_trips` et `splitmix64_matches_the_reference_sequence` (`crates/arena/tests/rules.rs`) |
+| 1. Déterminisme | `pbc` et `vm` n'utilisent ni horloge, ni aléa, ni réseau : elles sont `#![no_std]`, ces modules de `std` n'y existent pas (D-021). `RAND` sort de la VM par `Step::Rand` (`crates/vm/src/machine.rs`) : c'est l'environnement qui répond. Dans l'arène, ce générateur est `SplitMix64::new(config.seed)` (`crates/arena/src/rng.rs`, créé dans `Arena::new`). | `execution_is_deterministic` (`crates/vm/tests/props.rs`) ; `matches_are_deterministic_and_their_log_round_trips` et `splitmix64_matches_the_reference_sequence` (`crates/arena/tests/rules.rs`) ; la compilation de `pbc` et `vm` pour `thumbv7m-none-eabi` (`.github/workflows/ci.yml`) |
 | 2. Terminaison | `Machine::run` (`crates/vm/src/machine.rs`) prélève `gas_left.checked_sub(instr.gas())` avant d'exécuter, sinon `OutOfGas`. `HALT` est le seul des 43 opcodes à coûter 0 dans `Op::info` (`crates/pbc/src/op.rs`). | `any_program_terminates_within_its_budget` (`crates/vm/tests/props.rs`) ; `halt_still_runs_with_no_gas_left` (`crates/vm/tests/core.rs`) ; l'argument écrit dans D-012 |
 | 3. Atomicité du tour | `Arena::play_turn` (`crates/arena/src/turn.rs`) prend `snapshot = self.world.clone()` avant la machine et remet `self.world = snapshot` après une faute ; le gaz, la trace et l'action tentée vont quand même au journal. La VM, elle, ne restaure rien : elle rend la mémoire telle quelle dans le `Report`. | `a_fault_restores_the_agent_and_the_world` et `a_fault_still_costs_the_turn_energy` (`crates/arena/tests/rules.rs`) ; `writes_before_a_fault_stay_in_the_report` (`crates/vm/tests/memory.rs`) ; D-011 |
 | 4. Isolation | `Memory = [i64; MEM_SIZE]` (`crates/vm/src/lib.rs`). `Machine::cell` (`crates/vm/src/machine.rs`) : une adresse dépilée (`LOADX`, `STOREX`) passe par `usize::try_from` puis `mem.get_mut`, sinon `OutOfBounds`. L'immédiat de `LOAD`/`STORE` est un `u8`, donc toujours dans `0..=255`. | `addresses_outside_0_255_are_out_of_bounds` et `missing_operands_underflow_before_bounds_are_checked` (`crates/vm/tests/memory.rs`) |
