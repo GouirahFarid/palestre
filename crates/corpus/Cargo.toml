@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+arena.workspace = true
 pbc.workspace = true
 vm.workspace = true
 exec.workspace = true

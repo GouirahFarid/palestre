@@ -27,11 +27,11 @@ schéma montre les principales, le tableau les donne toutes :
 | `vm`       | `pbc`             | la machine : cycle de B.2, gaz, pile, mémoire de 256 cases, rappels rendus comme des jetons (`Step`) |
 | `asm`      | `pbc`             | l'assembleur et le désassembleur (D-009)                                                |
 | `exec`     | `pbc`, `vm`       | l'annexe K : trames et lignes de texte (K.2, D-017), messages JSON, serveur, client     |
-| `corpus`   | `pbc`, `vm`, `exec` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur       |
+| `corpus`   | `pbc`, `vm`, `exec`, `arena` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur ; le générateur de cas du fuzzing différentiel, qui tire ses programmes du `SplitMix64` de l'arène (D-020) |
 | `arena`    | `pbc`, `vm`       | le match : carte, tour (E.2), capteurs, actions, journal ; le tournoi (D-018)            |
 | `verify`   | `pbc`, `vm`       | le vérificateur statique : tous les états abstraits atteignables, avant toute exécution (D-014) |
 | `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016), optimisations (D-019) |
-| `palestre` | toutes            | le binaire : `exec`, `corpus`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`     |
+| `palestre` | toutes            | le binaire : `exec`, `corpus`, `fuzz`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`, `tournament` |
 
 `pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Seul `exec`
 ouvre des sockets et les deux fichiers de `--in`/`--out`, et la seule source d'aléa est le `SplitMix64` de l'arène, tiré d'une graine explicite (D-010).
