@@ -6,7 +6,7 @@ Le dépôt est un workspace Cargo (D-001). Chaque crate a un rôle, et les dépe
 schéma montre les principales, le tableau les donne toutes :
 
 ```
-                    palestre            dépend des huit autres
+                    palestre            dépend des neuf autres
                        │
         ┌──────────────┼──────────────┬──────────────┐
         ▼              ▼              ▼              ▼
@@ -29,9 +29,10 @@ schéma montre les principales, le tableau les donne toutes :
 | `exec`     | `pbc`, `vm`       | l'annexe K : trames et lignes de texte (K.2, D-017), messages JSON, serveur, client     |
 | `corpus`   | `pbc`, `vm`, `exec`, `arena` | la lecture des cas du corpus et leur rejeu, dans notre VM ou contre un serveur ; le générateur de cas du fuzzing différentiel, qui tire ses programmes du `SplitMix64` de l'arène (D-020) |
 | `arena`    | `pbc`, `vm`       | le match : carte, tour (E.2), capteurs, actions, journal ; le tournoi (D-018)            |
+| `replay`   | `arena`, `vm`     | le rejeu visuel : une page HTML statique, sans script, tirée du journal d'un match ; rien n'y est recalculé (D-023) |
 | `verify`   | `pbc`, `vm`       | le vérificateur statique : tous les états abstraits atteignables, avant toute exécution (D-014) |
 | `agon`     | `pbc`, `asm`      | le langage des agents : analyse écrite à la main (D-015), vérifications et génération de code (D-016), optimisations (D-019) |
-| `palestre` | toutes            | le binaire : `exec`, `corpus`, `fuzz`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`, `tournament` |
+| `palestre` | toutes            | le binaire : `exec`, `corpus`, `fuzz`, `asm`, `disasm`, `compile`, `verify`, `run`, `match`, `replay`, `tournament` |
 
 `pbc` et `vm` ne dépendent de rien qui touche au monde extérieur : ni réseau, ni horloge, ni source d'aléa. Le
 compilateur le vérifie : les deux crates sont `#![no_std]` avec `alloc` (D-021), `std::net`, `std::fs` et `std::time`

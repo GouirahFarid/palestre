@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rejoue le match de démonstration, un tournoi, le corpus (en local et contre notre serveur), 2000 cas du fuzzer contre
+# Rejoue le match de démonstration, écrit sa page de rejeu, puis un tournoi, le corpus (en local et contre notre serveur), 2000 cas du fuzzer contre
 # notre serveur, et la suite de tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +16,9 @@ echo "== Assemblage des agents"
 
 echo "== Match de démonstration (récolteur contre inerte, graine 1)"
 "$BIN" match "$OUT/harvester.pbc" "$OUT/idler.pbc" --seed 1 --log "$OUT/match.json"
+
+echo "== Rejeu visuel du match (une page statique, sans script, à ouvrir dans un navigateur)"
+"$BIN" replay "$OUT/match.json" -o "$OUT/rejeu.html"
 
 echo "== Tournoi des quatre agents (toutes les paires, des deux côtés, graines 0 à 4)"
 "$BIN" compile agents/hoarder.agon -o "$OUT/hoarder.pbc"

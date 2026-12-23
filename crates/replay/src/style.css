@@ -1,0 +1,92 @@
+:root {
+  color-scheme: light;
+  --ink: #1c2430;
+  --soft: #5b6675;
+  --line: #d5dae1;
+  --paper: #f4f5f7;
+  --card: #ffffff;
+  --wall: #39424e;
+  --gold: #b07d00;
+  --gold-bg: #ffefb8;
+  --bad: #c62828;
+  --warn: #e6a100;
+  --a0: #0072b2;
+  --a1: #d55e00;
+  --a2: #009e73;
+  --a3: #cc79a7;
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1.25rem; font: 16px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+h1 { margin: 0; font-size: 1.4rem; }
+h2 { margin: 0; font-size: 1.1rem; }
+h3 { margin: 0 0 .3rem; font-size: 1rem; display: flex; align-items: center; gap: .45rem; }
+p { margin: 0; }
+a { color: var(--a0); }
+.outcome { color: var(--soft); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; margin: .6rem 0; }
+.legend { color: var(--soft); font-size: .85rem; margin-bottom: .25rem; }
+.defs { position: absolute; }
+
+/* La frise : un lien par image. */
+.frise { display: flex; height: 1.1rem; border-radius: .25rem; overflow: hidden; background: var(--line); }
+.frise a { flex: 1; box-shadow: inset -1px 0 var(--paper); }
+.frise a:hover { background: var(--ink); }
+.frise .f { background: var(--bad); }
+.frise .r { background: var(--warn); }
+/* Un trait marque garde trois pixels au moins : dans un match de 500 tours, les autres en ont deux. */
+.frise .f, .frise .r { flex: 1 0 3px; box-shadow: none; }
+
+/* Les images sont empilees dans la meme case de grille : une seule est visible. */
+main { display: grid; margin-top: .3rem; }
+.frame { grid-area: 1 / 1; visibility: hidden; }
+
+/* La lecture : chaque image est visible pendant un pas, apres un retard proportionnel a son rang. */
+@keyframes montre { from, to { visibility: visible; } }
+.frame { animation: montre var(--dt) calc(var(--i) * var(--dt)) step-end; }
+.frame:last-child { animation-fill-mode: forwards; }
+body:has(#pause:checked) .frame { animation-play-state: paused; }
+
+/* Le tour par tour : quand une image est visee par l'adresse (#t41), la lecture s'arrete et elle seule est montree. */
+main:has(.frame:target) .frame { animation: none; }
+.frame:target { visibility: visible; }
+/* Viser une ancre fait defiler la page jusqu'a elle : cette marge ramene en haut, la ou sont la frise et les liens. */
+.frame { scroll-margin-top: 100vh; }
+
+progress { display: block; width: 100%; height: .35rem; accent-color: var(--ink); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .6rem 0; }
+.bar a, .bar .off { padding: .25rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--card); text-decoration: none; white-space: nowrap; }
+.bar .off { color: var(--line); }
+.view { display: grid; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 48rem) { .view { grid-template-columns: 1fr; } }
+
+/* Le plateau, en unites de case. */
+.board { display: block; width: 100%; height: auto; max-height: 70vh; }
+.floor { fill: var(--card); }
+.rule { fill: none; stroke: var(--line); stroke-width: .04; }
+.wall { fill: var(--wall); }
+.edge { fill: none; stroke: var(--wall); stroke-width: .06; }
+.board text { font-size: .4px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.res rect { fill: var(--gold-bg); stroke: var(--gold); stroke-width: .04; }
+.res text { fill: var(--gold); font-size: .26px; }
+.agent circle { stroke: var(--card); stroke-width: .05; }
+.agent text { fill: #ffffff; }
+.a0 { --me: var(--a0); }
+.a1 { --me: var(--a1); }
+.a2 { --me: var(--a2); }
+.a3 { --me: var(--a3); }
+.agent circle, .dot { fill: var(--me); background: var(--me); }
+.agent.dead circle { fill: var(--soft); stroke: var(--me); stroke-dasharray: .12 .08; }
+
+/* Ce que le journal dit du tour, agent par agent. */
+.cards { display: grid; gap: .7rem; }
+.card { padding: .7rem .8rem; border: 1px solid var(--line); border-left: .3rem solid var(--me, var(--soft)); border-radius: .4rem; background: var(--card); }
+.card small { margin-left: auto; font-weight: 400; color: var(--soft); }
+.card.dead small { color: var(--bad); font-weight: 700; }
+.dot { width: .8rem; height: .8rem; border-radius: 50%; }
+.stats { display: flex; flex-wrap: wrap; gap: .2rem 1rem; color: var(--soft); }
+.stats b { color: var(--ink); }
+.did { margin-top: .3rem; }
+.idle { color: var(--soft); }
+.refused { color: var(--gold); font-weight: 700; }
+.fault { color: var(--bad); font-weight: 700; }
+.trace { color: var(--soft); font-size: .9rem; overflow-wrap: anywhere; }

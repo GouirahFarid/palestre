@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use agon::CompileError;
-use arena::{Config, Map};
+use arena::{Config, Map, MatchLog};
 use asm::AsmError;
 use clap::{ArgAction, Parser, Subcommand};
 use corpus::{Backend, Call, InProcess, Remote, check_case, load_corpus};
@@ -167,6 +167,17 @@ enum Command {
         #[arg(long)]
         log: Option<PathBuf>,
     },
+    /// Écrit le rejeu visuel d'un match : une page HTML statique, sans script, tirée du journal (D-023).
+    Replay {
+        /// Journal du match, écrit par `palestre match --log`.
+        input: PathBuf,
+        /// Page HTML à écrire.
+        #[arg(short, long)]
+        output: PathBuf,
+        /// Durée d'une image pendant la lecture, en millisecondes.
+        #[arg(long, default_value_t = 400)]
+        step_ms: u32,
+    },
     /// Joue un tournoi : chaque paire d'agents se rencontre des deux côtés, sur chaque carte et chaque graine (D-018).
     Tournament {
         /// Programmes `.pbc` des agents, deux au moins ; le nom d'un agent est celui de son fichier.
@@ -264,6 +275,11 @@ fn main() -> ExitCode {
             },
             log.as_deref(),
         ),
+        Command::Replay {
+            input,
+            output,
+            step_ms,
+        } => replay_match(&input, &output, step_ms),
         Command::Tournament {
             agents,
             map,
@@ -462,6 +478,29 @@ fn run(path: &Path, budget: NonZeroU16, cells: &[(u8, i64)], mut env: Scripted) 
 fn load(command: &str, path: &Path) -> Result<Program, ExitCode> {
     let bytes = fs::read(path).map_err(|error| fail(command, path, error))?;
     Program::load(&bytes).map_err(|error| fail(command, path, error))
+}
+
+/// Lit un journal de match et écrit sa page de rejeu. Le match n'est pas rejoué : seul le journal est lu (D-023).
+fn replay_match(input: &Path, output: &Path, step_ms: u32) -> ExitCode {
+    let text = match fs::read_to_string(input) {
+        Ok(text) => text,
+        Err(error) => return fail("replay", input, error),
+    };
+    let log = match MatchLog::from_json(&text) {
+        Ok(log) => log,
+        Err(error) => return fail("replay", input, error),
+    };
+    let page = replay::render(&log, &replay::Options { step_ms });
+    if let Err(error) = fs::write(output, &page) {
+        return fail("replay", output, error);
+    }
+    println!(
+        "rejeu écrit : {} ({} tours, {} octets)",
+        output.display(),
+        log.turns.len(),
+        page.len()
+    );
+    ExitCode::SUCCESS
 }
 
 fn fail(command: &str, path: &Path, error: impl std::fmt::Display) -> ExitCode {

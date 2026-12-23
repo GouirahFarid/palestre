@@ -8,6 +8,7 @@ rust-version.workspace = true
 arena.workspace = true
 asm.workspace = true
 corpus.workspace = true
+replay.workspace = true
 exec.workspace = true
 pbc.workspace = true
 vm.workspace = true
