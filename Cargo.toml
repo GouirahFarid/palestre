@@ -15,6 +15,7 @@ vm = { path = "crates/vm" }
 verify = { path = "crates/verify" }
 agon = { path = "crates/agon" }
 corpus = { path = "crates/corpus" }
+replay = { path = "crates/replay" }
 exec = { path = "crates/exec" }
 proptest = "1"
 # Sans `rayon` ni `plotters` : le banc de D-022 n'a besoin que des mesures.
