@@ -13,7 +13,8 @@
 ./scripts/demo.sh
 ```
 
-Le script compile en `--release`, assemble les deux agents de démonstration, joue le match, rejoue le corpus public
+Le script compile en `--release`, assemble les deux agents de démonstration, joue le match, écrit sa page de rejeu,
+rejoue le corpus public
 deux fois (dans notre VM, puis contre notre serveur `palestre exec` lancé sur un port libre), et lance toute la suite
 de tests. Il s'arrête à la première erreur, et finit par :
 
@@ -21,7 +22,7 @@ de tests. Il s'arrête à la première erreur, et finit par :
 == Tout est vert.
 ```
 
-avec le code de sortie 0. Les fichiers produits (agents assemblés, journal du match, sortie du serveur) sont dans
+avec le code de sortie 0. Les fichiers produits (agents assemblés, journal du match, page de rejeu, sortie du serveur) sont dans
 `target/demo/`. Hors ligne, depuis un dossier `target/` vide, il prend une vingtaine de secondes sur notre machine :
 
 ```bash
@@ -54,6 +55,29 @@ vainqueur : agent 0
 
 Le récolteur bat l'agent inerte : celui-ci ne mange jamais, et meurt de faim au tour 100. Le même `--seed` redonne le
 même match, octet pour octet dans `match.json`. Options : `--map`, `--turns`, `--energy` (`palestre match --help`).
+
+### `palestre replay` : le rejeu visuel
+
+```bash
+palestre replay match.json -o rejeu.html
+```
+
+```
+rejeu écrit : rejeu.html (100 tours, 162491 octets)
+```
+
+`rejeu.html` s'ouvre dans un navigateur, sans serveur et sans réseau : un seul fichier, sans script (D-023). La page
+ne rejoue pas le match : elle montre ce que `match.json` contient, une image pour le départ, une par tour, une pour
+l'état final.
+
+- la lecture démarre seule, une image toutes les 400 ms (`--step-ms` pour changer), et s'arrête sur l'état final ;
+- la case « pause » la fige ;
+- « précédent » et « suivant » avancent d'une image, et la lecture s'arrête ;
+- un trait de la frise saute à son image : rouge si un agent a fauté à ce tour, orange si une action a été refusée ;
+- « lecture depuis le début » relance, du départ.
+
+Il faut un navigateur de 2023 ou plus récent (le sélecteur CSS `:has()`). Nous l'avons vérifié dans Chrome 158 et
+Firefox 162.
 
 ### `palestre corpus` : le corpus public
 
@@ -302,7 +326,7 @@ scriptent : `--sense K=V` (un capteur absent répond `BadSensor`), `--act true|f
 ## Les tests
 
 ```bash
-cargo test --workspace                          # 344 tests, dont 15 propriétés proptest
+cargo test --workspace                          # 357 tests, dont 15 propriétés proptest
 PROPTEST_CASES=5000 cargo test --release        # les propriétés, plus longuement
 ```
 

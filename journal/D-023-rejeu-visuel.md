@@ -90,6 +90,74 @@ impossible affiché tel quel, aucune balise `script`, aucun gestionnaire d'évé
 bien fermées, sortie identique d'un appel à l'autre, nombres extrêmes), un test sur un vrai match joué par `arena`,
 un test de la commande, puis une capture d'écran dans Chrome et Firefox, regardée.
 
+L'assistant a ensuite écrit la crate `replay` (`src/lib.rs`, 330 lignes, et `src/style.css`, 90 lignes), la commande
+`palestre replay` et une étape de `scripts/demo.sh`, qui écrit `target/demo/rejeu.html`. Aucune dépendance n'est
+ajoutée : `Cargo.lock` ne gagne que la crate elle-même.
+
+**Ce que la page est devenue, au-delà de la proposition :**
+
+- **une image de plus, pour l'état final.** Le journal a un champ `final_state`, distinct de l'état après le dernier
+  tour : la proposition ne le montrait pas. La lecture finit sur cette image, qui annonce le vainqueur, et y reste ;
+- **une frise**, un trait cliquable par image, rouge si un agent a fauté à ce tour, orange si une action a été
+  refusée. Elle n'était pas dans la proposition : elle sert à aller droit à un tour ;
+- **la trace est coupée à 16 valeurs** par agent et par tour, le reste est compté (« … et 24 autres »). Un tour peut
+  tracer des milliers de valeurs : sans cette coupe, la taille de la page ne serait pas bornée ;
+- **`--step-ms`** règle la durée d'une image (400 ms par défaut). La vitesse ne se change pas dans la page ;
+- **le numéro d'un tour est celui du journal**, pas le rang de l'image ; une entrée de tour dont l'agent manque dans
+  l'état est montrée à part (« absent de l'état »), et deux entrées du même agent sont montrées toutes les deux.
+
+**Les tests Rust** (11 dans `crates/replay/tests/render.rs`, 2 dans `crates/palestre/tests/cli_replay.rs`) lisent la
+page comme du texte : une image par état, journal impossible affiché tel quel, aucun script ni gestionnaire
+d'événement ni adresse externe, balises fermées, même page pour le même journal, liens de proche en proche, fautes,
+refus et traces, nombres extrêmes (largeur de 2^63 − 1), et le vrai match de la démonstration état par état.
+
+Sept erreurs glissées exprès dans `lib.rs`, une à la fois, font chacune échouer au moins un test : dessiner les
+agents depuis l'état de départ, oublier l'image finale, ne pas marquer les fautes dans la frise, écrire une balise
+`script`, écrire un attribut `onchange`, écrire la trace en entier, dessiner le quadrillage case par case.
+
+**Ces tests ne voient pas la feuille de style.** Retirer la règle qui arrête la lecture quand une image est visée ne
+fait échouer aucun test Rust. La page a donc été ouverte dans Chrome 158 et Firefox 162, sans fenêtre, par un script
+qui clique et relit quelle image est visible. Quatorze vérifications, toutes justes dans les deux navigateurs :
+
+- la lecture montre une seule image à la fois et avance d'une image par pas ; elle finit sur l'état final et y reste ;
+- la case « pause » fige l'image ; la décocher reprend au même endroit ;
+- « suivant », « précédent », « départ », « fin » et un trait de la frise montrent la bonne image, seule, et la
+  lecture ne repart pas ;
+- « lecture depuis le début » repart du départ ;
+- viser une image ne fait pas défiler l'en-tête hors de la fenêtre ;
+- la page ne contient aucune balise `script`.
+
+La même règle retirée fait échouer sept de ces vérifications. Des captures d'écran ont été regardées par l'assistant :
+un tour avec une faute, un refus, un agent mort, un agent sur une ressource, une fenêtre étroite, un journal de 500
+tours.
+
+**Tailles mesurées :** 162 491 octets pour le match de la démonstration (100 tours), dont 4515 pour le style ;
+780 037 octets pour un journal de 500 tours, écrits en moins de 10 ms.
+
+Quatre défauts de la première version, que les tests Rust ne voyaient pas, trouvés en regardant les captures :
+
+- **viser une image faisait défiler la page jusqu'à elle** : dans une fenêtre plus basse que la page, la frise et
+  les liens sortaient de l'écran à chaque clic. L'assistant ne l'a vu qu'en prenant une capture dans une fenêtre de
+  420 pixels de haut ; ses premières captures, dans une grande fenêtre, étaient bonnes. Corrigé par une règle
+  (`scroll-margin-top`), et ajouté aux vérifications ;
+- dans un journal de 500 tours, un trait de la frise fait deux pixels : une faute s'y voyait à peine. Un trait marqué
+  en garde maintenant trois ;
+- le plateau n'avait de bord ni à droite ni en bas, et la frise sans faute ressemblait à une barre vide ;
+- un agent sur une ressource en cachait la quantité : elle est maintenant écrite dans le coin de la case.
+
+Les limites :
+
+- **le script qui clique dans le navigateur est du JavaScript** (Node pilote le navigateur). Le sujet n'en veut pas :
+  il n'est pas dans le dépôt. La CI ne rejoue donc pas ces quatorze vérifications, et un changement de `style.css`
+  se vérifie à la main, en ouvrant la page ;
+- il faut un navigateur qui connaît `:has()` (2023 ou plus récent). Safari n'a pas été essayé ;
+- « lecture depuis le début » repart toujours du départ ; pas de clavier, pas de réglage de vitesse dans la page ;
+- la page nomme les agents par leur numéro : le journal ne contient pas le nom de leurs fichiers ;
+- deux agents sur la même case se recouvrent, et un agent hors du plateau n'est pas dessiné (sa case reste écrite
+  dans sa fiche) ;
+- la position d'un agent saute d'une case à l'autre : le déplacement n'est pas animé ;
+- le nom des directions (E.2) est écrit en dur dans `lib.rs`.
+
 Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
