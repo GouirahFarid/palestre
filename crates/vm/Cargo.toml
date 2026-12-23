@@ -4,11 +4,22 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
+# Le banc est `benches/turn.rs` (criterion). Sans cette ligne, `cargo bench` lancerait aussi le harnais de test de la
+# bibliothèque, qui refuse les options de criterion.
+[lib]
+bench = false
+
 [dependencies]
 pbc.workspace = true
 
 [dev-dependencies]
+asm.workspace = true
+criterion.workspace = true
 proptest.workspace = true
+
+[[bench]]
+name = "turn"
+harness = false
 
 [lints]
 workspace = true

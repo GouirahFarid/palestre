@@ -53,10 +53,12 @@ maintenant `EXEC`.
    dans `1..=65535` (`bad_budget`), et enfin l'existence de la session (`no_such_session`, qui laisse la connexion
    ouverte).
 3. **La machine.** `execute` crée `vm::Machine::new(program, mem, budget)` et appelle `run`. `Machine::run`
-   (`crates/vm/src/machine.rs`) applique B.2 à chaque pas : décoder, prélever le gaz avec
-   `gas_left.checked_sub(instr.gas())`, exécuter, avancer.
-4. **Un rappel.** Sur un `SENSE`, la machine s'arrête et rend `Step::Sense(SenseCall)` : le jeton contient la machine
-   elle-même. Le serveur envoie la trame `SENSE {k}` (`SenseReq`) et attend la réplique avec
+   (`crates/vm/src/machine.rs`) applique B.2 à chaque pas : lire l'instruction, prélever son gaz avec
+   `gas_left.checked_sub(gas)`, exécuter, avancer. L'instruction n'est pas décodée à ce moment : `Program` a décodé
+   son code une fois, au chargement, **à chaque octet** (`Program::at`, D-022), puisqu'un saut peut atterrir au milieu
+   d'un opérande (A.3).
+4. **Un rappel.** Sur un `SENSE`, la machine s'arrête et rend `Step::Sense(SenseCall)` : le jeton contient un pointeur
+   vers l'état de la machine, alloué une fois par `Machine::new` (D-022). Le serveur envoie la trame `SENSE {k}` (`SenseReq`) et attend la réplique avec
    `reply::<Sensed>(FrameType::Sensed)` ; toute autre trame donne `unexpected_message`. `Sensed::to_answer` en fait
    une valeur ou une faute, et `SenseCall::answer` la rend à la machine, qui repart et rend le `Step` suivant.
 5. **Les autres rappels.** Même chemin pour `ACT`/`ACTED` (`ActReq::from_action`, puis `ActCall::answer(acted.ok)`)

@@ -1,4 +1,5 @@
-//! Instructions décodées, et décodage à la volée à n'importe quel décalage du code (B.2, A.3, D-003).
+//! Instructions décodées, et décodage à n'importe quel décalage du code (B.2, A.3, D-003). `Program` s'en sert une
+//! fois, au chargement, pour chaque octet (D-022).
 
 use alloc::vec::Vec;
 
@@ -113,11 +114,35 @@ impl Instr {
     }
 }
 
+/// Une instruction avec ce que la boucle de la machine lui demande à chaque pas : son gaz et sa taille (D-022).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Decoded {
+    pub instr: Instr,
+    /// Gaz à prélever avant de l'exécuter (B.3).
+    pub gas: u16,
+    /// Taille en octets, opérande compris : 1, 2 ou 3.
+    pub size: u8,
+}
+
+impl Decoded {
+    /// Ce que `decode` rend à `pc`, accompagné du gaz et de la taille de l'instruction.
+    pub fn at(code: &[u8], pc: usize) -> Result<Decoded, Fault> {
+        let instr = decode(code, pc)?;
+        Ok(Decoded {
+            instr,
+            gas: instr.gas(),
+            // Une instruction fait trois octets au plus.
+            size: u8::try_from(instr.size()).unwrap_or(u8::MAX),
+        })
+    }
+}
+
 /// Décode l'instruction qui commence à `pc`, sans prélever de gaz (étapes 1 à 3 de B.2, dans cet ordre) :
 /// `pc` hors du code donne `PcOutOfRange`, un octet inconnu `BadOpcode`, un opérande coupé par la fin du code
 /// `Truncated`.
 ///
-/// Rien n'est pré-décodé : un saut peut atterrir au milieu d'un opérande, et le décodage reprend à cet octet (A.3).
+/// `pc` peut être n'importe quel octet du code : un saut peut atterrir au milieu d'un opérande, et le décodage reprend
+/// à cet octet (A.3).
 pub fn decode(code: &[u8], pc: usize) -> Result<Instr, Fault> {
     let byte = *code.get(pc).ok_or(Fault::PcOutOfRange)?;
     let op = Op::from_byte(byte).ok_or(Fault::BadOpcode)?;

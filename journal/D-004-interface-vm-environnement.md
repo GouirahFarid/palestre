@@ -3,7 +3,7 @@
 - **Identifiant :** D-004
 - **Date :** 2026-10-27
 - **Auteurs :** Chaimae Faris
-- **Statut :** adoptée
+- **Statut :** révisée
 - **Commits concernés :** `974c7aa` (proposition), `8285cf0` (cycle et `Step`), `856d8a0` (rappels et `Env`)
 
 ## 1. Contexte
@@ -66,7 +66,20 @@ L'arène et le corpus ont toujours la réponse sous la main : pour eux, `run_wit
 Une mesure montrant que la copie de la machine à chaque rappel pèse (peu probable : un tour pose au plus 200 rappels
 `RAND` au budget de 1000), ou une v2 où l'environnement devrait observer la machine pendant le rappel.
 
+## Révision du 2026-12-23
+
+Le jeton ne porte plus la machine par valeur. `Machine::new` alloue l'état une fois (`Box`), et chaque jeton porte ce
+pointeur (D-022). Le compromis écrit ici, « une copie mémoire, pas une allocation », est donc renversé : une
+allocation par tour, et plus de copie de 2,7 Ko à chaque rappel.
+
+Ce qui ne change pas : l'interface. `answer` consomme toujours son jeton, on ne peut toujours ni répondre deux fois ni
+répondre à une question qui n'a pas été posée, et aucun appelant n'a été modifié.
+
+La règle du sujet (README §3) vise la boucle d'exécution : cette allocation a lieu avant elle, dans `Machine::new`, au
+même endroit que la réservation de la trace, qui existait déjà.
+
 ## Historique
 
 - 2026-10-27 — proposée.
 - 2026-11-21 — adoptée.
+- 2026-12-23 — révisée par Farid GOUIRAH : l'état de la machine est alloué une fois par tour (D-022).

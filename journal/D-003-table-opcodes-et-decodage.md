@@ -3,7 +3,7 @@
 - **Identifiant :** D-003
 - **Date :** 2026-10-26
 - **Auteurs :** Farid GOUIRAH
-- **Statut :** adoptée
+- **Statut :** révisée
 - **Commits concernés :** `d8b3040` (proposition), `cbd4552` (table et décodeur)
 
 ## 1. Contexte
@@ -63,7 +63,21 @@ change, on le modifie à un seul endroit, dans `op.rs`, et le reste du code suit
 Un profil de performance (bonus d'optimisation, `criterion`) montrant que le décodage domine le temps d'exécution. Un
 cache de décodage indexé par octet resterait compatible avec A.3.
 
+## Révision du 2026-12-23
+
+Le décodage n'est plus fait à la volée dans la boucle de la machine. `Program::new` appelle `decode` une fois pour
+**chaque octet** du code et range le résultat ; la machine lit `Program::at(pc)` (D-022).
+
+Ce qui ne change pas : il n'y a toujours qu'un décodeur, `pbc::decode`, et qu'une table d'opcodes. La table rangée
+dans `Program` en est une copie calculée, pas un second décodeur, et un test compare les deux à chaque octet. Un saut
+au milieu d'un opérande (A.3) y trouve ce que `decode` y aurait lu.
+
+Ce qui change : la raison donnée ici contre le pré-décodage était qu'une table par instruction ne sait pas reprendre
+au milieu d'un opérande. Une table par octet le sait. Son prix est de huit octets de mémoire par octet de code, et un
+chargement plus lent.
+
 ## Historique
 
 - 2026-10-26 — proposée.
 - 2026-11-21 — adoptée.
+- 2026-12-23 — révisée par Farid GOUIRAH : le décodage se fait au chargement, à chaque octet (D-022).
