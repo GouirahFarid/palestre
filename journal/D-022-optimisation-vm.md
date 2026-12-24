@@ -181,7 +181,22 @@ Trois erreurs de l'assistant :
   commentaire de `Machine`, qui citait cette règle ;
 - la règle pour garder un essai a été écrite avant de mesurer le bruit.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+
+- les 32 tests de `crates/pbc` passent, et `cargo bench -p vm` redonne les chiffres de la colonne « Après » : 119 µs,
+  60 µs et 133 µs pour les trois boucles, 593 ns pour un tour du récolteur, 168 ns pour un tour de l'inerte, 1,9 µs
+  et 610 µs pour les deux chargements ;
+- un binaire d'avant a été recompilé depuis `55c4012`, puis depuis `5d24eda` : les deux sont identiques à l'octet
+  près. Le fuzzer de D-020 a confronté la machine actuelle à ce serveur d'avant sur 60 000 cas (graines 11, 12 et
+  13) : 145 799 exécutions, aucune divergence. Le tournoi de 6000 matches entre les quatre agents affiche la même
+  sortie avec les deux binaires, à l'octet près ;
+- **les temps du tournoi ne redonnent pas ceux du tableau plus haut.** Dix lancements alternés : de 2,70 à 2,81 s
+  avant et de 0,87 à 0,91 s après pour les quatre agents, soit 3,1 fois plus vite et non 2,2 ; de 1,44 à 1,49 s avant
+  et de 1,71 à 1,76 s après pour deux agents inertes, soit **19 % de perte et non 3 %**. Les chiffres d'après
+  concordent avec le tableau (863 et 1752 ms) ; ce sont ceux d'avant qui diffèrent (1858 et 1696 ms dans le tableau).
+  Le binaire d'avant mesuré le 23 décembre n'a pas été gardé, et l'assistant ne sait pas dire d'où vient l'écart. Nous
+  retenons la mesure du 24, qui se refait depuis un commit nommé. Les lignes « essai 2 seul » et « essai 4 seul » du
+  tableau ne peuvent pas être refaites : ces deux états du code n'ont pas été committés séparément.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -189,14 +204,17 @@ Nous gardons les essais 2 et 4, ensemble : le programme décodé une fois au cha
 l'état de la machine derrière un pointeur, alloué une fois par tour. Les essais 1 et 3 sont retirés.
 
 **La mesure qui décide est celle du tournoi, pas celle du banc.** Sur 6000 matches entre quatre agents, on passe de
-1858 à 863 ms, et le classement est le même à l'octet près. C'est aussi le tournoi qui montre que les deux essais vont
-ensemble : le pré-décodage seul le ralentit de 22 %, alors que le banc lui donnait 31 % de gain. Sans cette mesure,
-nous aurions gardé l'essai 2 seul sur la foi du banc.
+2,7 à 0,9 s (mesure du 24 décembre, fin de la section 3), et le classement est le même à l'octet près.
+
+Le tableau du 23 décembre disait aussi que le pré-décodage seul ralentit le tournoi de 22 %. Ce chiffre repose sur un
+temps d'avant (1858 ms) que nous n'avons pas retrouvé le 24 (2,7 s), et les deux essais ne sont pas séparés dans
+l'historique : nous ne pouvons pas le refaire, et nous ne le tenons plus pour établi. Ce qui est établi, ce sont les
+deux essais ensemble, mesurés depuis deux commits nommés.
 
 **L'essai 4 est gardé contre la règle écrite en section 3, et nous l'assumons.** La règle disait : aucune charge
 ralentie de plus de 2 %. Le tour de l'agent inerte perd 30 à 60 ns. Nous le gardons pour trois raisons : la règle a été
 écrite avant de mesurer le bruit, et ce tour varie de 13 à 21 % d'une mesure à l'autre ; ce qui ralentit est un tour
-qui ne fait rien, et un tournoi d'agents inertes n'y perd que 3 % ; un tournoi d'agents réels va 2,2 fois plus vite.
+qui ne fait rien, et un tournoi d'agents inertes y perd 19 % ; un tournoi d'agents réels va 3,1 fois plus vite.
 La règle était mal posée : nous aurions dû juger sur une charge réelle dès le départ.
 
 L'allocation de l'essai 4 a lieu dans `Machine::new`, avant la première instruction, comme la réservation de la
@@ -221,14 +239,14 @@ Nous en acceptons le prix et les limites :
 - **le *threaded dispatch* (option B), que le sujet cite, n'a pas été essayé** : nous n'avons aucun chiffre pour lui,
   ni positif ni négatif. Les super-instructions (D) non plus ;
 - sans profil (`perf` est désactivé sur la machine), nos explications sont des hypothèses. Nous savons ce qui a
-  changé et de combien, pas pourquoi le pré-décodage seul ralentit le tournoi.
+  changé et de combien pour les deux essais ensemble, pas la part de chacun dans un tournoi.
 
 ## 5. Ce qui nous ferait changer d'avis
 
 Une divergence entre l'ancienne et la nouvelle machine, trouvée par le fuzzer ou par un cas caché : les deux essais
 sont retirés le jour même, et on ne les remet qu'avec le cas dans le corpus.
 
-Une charge réelle faite de tours très courts et sans rappel, qui perdrait plus que les 3 % du tournoi d'agents
+Une charge réelle faite de tours très courts et sans rappel, qui perdrait plus que les 19 % du tournoi d'agents
 inertes : on retirerait le pointeur, ou on ne l'utiliserait qu'à partir du premier rappel.
 
 Un serveur qui reçoit beaucoup de gros `SUBMIT` : 0,6 ms et 512 Ko par programme deviendraient un moyen de le
@@ -243,3 +261,6 @@ Un profil qui contredit nos hypothèses, le jour où `perf` est disponible.
 
 - 2026-12-23 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master`. Les temps du tournoi diffèrent de ceux du 23 décembre : la
+  section 4 est corrigée (19 % de perte pour des agents inertes, et non 3 % ; le ralentissement du pré-décodage seul
+  n'est plus tenu pour établi). La décision ne change pas.
