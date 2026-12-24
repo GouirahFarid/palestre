@@ -3,8 +3,8 @@
 - **Identifiant :** D-021
 - **Date :** 2026-12-22
 - **Auteurs :** Farid GOUIRAH
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `e3c237b` (proposition), `2a0372d` (`pbc` et `vm` en `no_std`), `1588f7c` (CI), `d0f88ba` (documentation)
 
 ## 1. Contexte
 
@@ -119,12 +119,48 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option B : `#![no_std]` sans condition et `extern crate alloc` dans `pbc` et `vm`. La preuve est une
+compilation pour `thumbv7m-none-eabi`, une cible où `std` n'existe pas, et la CI la rejoue.
+
+Le sujet demande « `alloc` seul », et c'est exactement ce que nos deux crates utilisaient déjà : `core::fmt`,
+`core::num` et `Vec`. Le changement tient en quelques lignes, sans une ligne de logique.
+
+Les autres options : une fonction `std` (C) sert quand une crate offre plus avec `std`. Les nôtres n'offriraient rien
+de plus : on aurait deux configurations pour un code identique, et celle sans `std` serait celle que personne ne
+compile. Sans `alloc` (D), il faudrait changer `Program` et `Report`, que les autres crates utilisent, pour aller
+au-delà de ce que le sujet demande. WebAssembly (E) ne prouve rien sur `no_std`, puisque `wasm32-unknown-unknown` a
+une `std`, et demande `wasm-bindgen` ou `unsafe`.
+
+Un gain que nous n'attendions pas : la phrase de `docs/ARCHITECTURE.md` (le moteur ne touche ni au réseau, ni à
+l'horloge, ni au hasard) était une promesse. C'est maintenant le compilateur qui la tient.
+
+### Ce qui prouve le bonus
+
+Pas un test, une compilation : `cargo build -p pbc -p vm --target thumbv7m-none-eabi`, dans la CI. Trois contrôles
+montrent qu'elle échoue quand il le faut : le code d'avant, `thiserror` avec sa fonction `std`, et un
+`use std::time::Instant` dans `vm`. Le comportement n'a pas changé : mêmes 341 tests, même corpus.
+
+Nous en acceptons les limites :
+
+- **compilable, pas exécuté** : ni carte ni émulateur, pas d'allocateur global ni de gestionnaire de panique ;
+- « jamais de panique » ne couvre pas la mémoire épuisée. `Machine::new` réserve la trace entière, `budget × 8` octets ;
+- depuis D-022, un programme chargé garde en plus 8 octets par octet de code, jusqu'à 524 280 octets. D-022 a rendu le
+  moteur plus rapide et plus gourmand en mémoire : c'est un pas en arrière pour une petite cible, et nous l'assumons ;
+- `pbc` et `vm` ne peuvent plus nommer `std`, même pour un essai rapide.
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+Une vraie cible, carte ou émulateur, sur laquelle faire tourner le moteur : on mesurerait enfin la mémoire. Si la
+trace réservée d'avance ou la table de D-022 n'y tiennent pas, on irait vers l'option D pour la trace (une borne
+fixée par l'appelant), et la table deviendrait optionnelle.
+
+Un besoin réel de `std` dans `pbc` ou `vm`, par exemple une `impl` pour `std::io` : on passerait à la fonction `std`
+de l'option C, en compilant les deux configurations dans la CI.
+
+Une dépendance du moteur qui ne sait pas se passer de `std` : la CI échouerait le jour même. On écrirait à la main ce
+qu'elle apportait, comme `thiserror` pourrait l'être pour `LoadError`.
 
 ## Historique
 
 - 2026-12-22 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.

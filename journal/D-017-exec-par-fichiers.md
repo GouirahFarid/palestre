@@ -3,8 +3,8 @@
 - **Identifiant :** D-017
 - **Date :** 2026-12-22
 - **Auteurs :** Farid GOUIRAH
-- **Statut :** proposée
-- **Commits concernés :** —
+- **Statut :** adoptée
+- **Commits concernés :** `58ac64d` (proposition), `d468b19` (canal texte et `exec --in/--out`), `09dfdcf` (documentation, D-008 révisée)
 
 ## 1. Contexte
 
@@ -122,7 +122,34 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option B : un trait `Channel` à deux méthodes, `recv` et `send`, avec un canal binaire et un canal
+texte. La machine d'états du serveur, `handle_channel`, est générique sur ce trait et n'est écrite qu'une fois.
+
+C'est la coupe que fait la spec elle-même : K.0 et K.2 disent que les messages et la machine d'états sont les mêmes
+dans les deux formes, et que seuls le transport et le codage changent. Le trait met la frontière au même endroit.
+Au-dessus du canal, un `SUBMIT` est le même dans les deux formes : le canal texte rend les octets du `.pbc`, déjà
+sortis de l'hexadécimal.
+
+Les trois autres options ont chacune un défaut qui nous gêne. Ne rien faire (A) nous laissait conformes, mais sans
+moyen d'échanger avec un groupe qui n'a que la forme fichiers, et le script du sujet ne nous éprouvait que par TCP.
+Avec une énumération (C), chaque fonction du serveur referait le même `match`. Le traducteur (D) demandait un fil et
+un tube de plus devant un serveur que D-008 a voulu séquentiel et simple.
+
+`handle_connection` garde sa signature : les tests du serveur binaire et la cible de fuzzing `connection` n'ont pas
+changé, et c'est ce qui nous rassure sur l'ancienne forme.
+
+Ce qui prouve la nouvelle : `text_and_binary_carry_the_same_messages_on_the_public_corpus`
+(`crates/corpus/tests/text.rs`) compare les deux formes sur chaque exécution du corpus public ; les 16 tests de
+`crates/exec/tests/text.rs` couvrent le canal seul et chaque ligne mal formée ; et la CI lance
+`demo-exec.py --mode fifo` sur de vrais tubes nommés, avec le lecteur du sujet et non le nôtre.
+
+Nous en acceptons les limites :
+
+- pas de délai de lecture dans la forme fichiers : un client muet bloque son propre processus, et personne d'autre ;
+- une ligne trop longue ne dépasse jamais la borne en mémoire, mais le `BufReader` peut avoir lu jusqu'à 8 Kio de plus
+  dans le fichier ;
+- aucune campagne de fuzzing sur le canal texte ;
+- pas de client texte de notre côté.
 
 ## 5. Ce qui nous ferait changer d'avis
 
@@ -133,3 +160,4 @@ suivre que deux `match` : on reviendrait à l'option C.
 ## Historique
 
 - 2026-12-22 — proposée.
+- 2026-12-24 — adoptée. Section 4 rédigée avec l'assistant, à partir de ce que la section 3 a mesuré.
