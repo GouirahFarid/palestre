@@ -47,7 +47,7 @@ public contre les deux serveurs, enregistre chaque octet reçu, et compare. Troi
 parallèle reçoivent les mêmes octets, un client muet ne retarde pas le suivant, et un client tué au milieu d'une trame
 ne gêne personne.
 
-L'assistant a ensuite écrit le code et les tests du plan, avec deux écarts. D'abord, `thread::Builder::new().spawn`
+L'assistant a ensuite écrit le code et les tests, avec deux écarts à sa proposition. D'abord, `thread::Builder::new().spawn`
 au lieu de `thread::spawn` : `spawn` panique quand le système refuse un thread de plus, c'est-à-dire précisément
 quand trop de clients sont connectés. `Builder::spawn` rend une erreur, et la connexion est abandonnée avec une ligne
 sur la sortie d'erreur. Ensuite, il a vérifié que les tests pouvaient échouer, en remplaçant un moment
@@ -115,3 +115,5 @@ entrée.
 
 - 2026-11-22 — proposée.
 - 2026-11-22 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

@@ -33,15 +33,15 @@ réponse ne pourra pas être empilée.
 ## 3. Ce que l'assistant IA a proposé
 
 L'option B. Ses conséquences sont épinglées par des tests :
-- `CONST` hors de la table sur une pile pleine donne `BadConst` (tâche T04, test `const_reads_the_table_before_pushing`) ;
-- `CALL` sur une pile d'appels pleine avec une mauvaise cible donnera `CallStackOverflow` (T06) ;
-- `SENSE` et `RAND` sur une pile pleine poseront le rappel, puis lèveront `StackOverflow` (T07).
+- `CONST` hors de la table sur une pile pleine donne `BadConst` (test `const_reads_the_table_before_pushing`) ;
+- `CALL` sur une pile d'appels pleine avec une mauvaise cible donnera `CallStackOverflow` ;
+- `SENSE` et `RAND` sur une pile pleine poseront le rappel, puis lèveront `StackOverflow`.
 
 **Aucun cas public ne confirme ce choix.** Il faut le confronter aux autres groupes à la séance d'interopérabilité (J4).
 
 Ce que nous en avons vérifié : les trois tests qui fixent les conséquences du choix passent :
-`const_reads_the_table_before_pushing` (T04), `call_pushes_its_frame_before_checking_the_target` (T06) et
-`callbacks_on_a_full_stack_ask_then_overflow` (T07). Nous avons relu les cas publics qui fixent une partie de
+`const_reads_the_table_before_pushing`, `call_pushes_its_frame_before_checking_the_target` et
+`callbacks_on_a_full_stack_ask_then_overflow`. Nous avons relu les cas publics qui fixent une partie de
 l'ordre : 046b, 047b, 054b et 063 pour `StackUnderflow` en premier, et 032 pour `AlreadyActed` levée sans rappel.
 
 ## 4. Ce que nous avons décidé, et pourquoi
@@ -61,7 +61,7 @@ majorité fait autrement, nous réviserons cette entrée (section 5).
 ## 5. Ce qui nous ferait changer d'avis
 
 Un cas caché, ou une majorité de serveurs à J4, qui ne pose pas le rappel sur une pile pleine. Il faudrait alors
-réviser cette entrée et inverser le test de T07.
+réviser cette entrée et inverser le test des rappels sur une pile pleine.
 
 ## À confronter à J4
 
@@ -82,18 +82,23 @@ Ces questions sont devenues sept cas rejouables, dans `interop/` (voir `interop/
 `expected.json` sort de notre VM : ils passent donc chez nous par construction, et ne valent que rejoués chez un
 autre groupe.
 
-Réponses des autres groupes : *à remplir le jour de J4.*
+Réponses des autres groupes : aucune. La séance J4 n'a pas eu lieu, et nous n'avons eu accès au serveur d'aucun autre
+groupe : ces quatre questions n'ont été posées à personne, et les sept cas de `interop/` n'ont tourné que contre
+notre propre serveur. La décision de la section 4 repose donc sur notre seule lecture de la spec et des cas publics.
 
 ## Historique
 
 - 2026-10-27 — proposée.
-- 2026-11-03 — précisée par Farid GOUIRAH en écrivant les rappels (T07), sans changer la décision. `ACT k` vérifie,
+- 2026-11-03 — précisée par Farid GOUIRAH en écrivant les rappels, sans changer la décision. `ACT k` vérifie,
   dans cet ordre : l'arité en dépilant `arg` (`StackUnderflow`), puis `k` dans `0..=3` (`BadAction`, sans rappel et
   sans action consignée, E.4), puis qu'aucune action n'a été tentée dans le tour (`AlreadyActed`, sans rappel, cas
   032). Seulement ensuite le rappel est posé, et l'issue empilée ne peut pas déborder puisque `arg` vient d'être
   dépilé (E.4). `SENSE` et `RAND` posent le rappel sans regarder la place sur la pile ; c'est l'empilement de la
   réponse qui lève `StackOverflow` (test `callbacks_on_a_full_stack_ask_then_overflow`).
 - 2026-11-21 — adoptée.
-- 2026-11-21 — ajout des questions à confronter à J4 (T11), par Farid GOUIRAH.
-- 2026-12-22 — les questions deviennent sept cas rejouables dans `interop/` (T17), par Chaimae Faris. La décision ne
+- 2026-11-21 — ajout des questions à confronter à J4, par Farid GOUIRAH.
+- 2026-12-22 — les questions deviennent sept cas rejouables dans `interop/`, par Chaimae Faris. La décision ne
   change pas ; aucun autre groupe n'y a encore répondu.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.
+- 2026-12-24 — la séance J4 n'a pas eu lieu : les questions restent sans réponse d'un autre groupe.
