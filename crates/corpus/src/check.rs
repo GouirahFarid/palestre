@@ -11,7 +11,7 @@ use vm::{ActRecord, Action, Env, Machine, Memory, Report, run_with};
 
 use crate::case::{Answer, Call, Case, Expectation};
 
-/// Une machine à éprouver : la VM de ce dépôt (`InProcess`), ou un serveur `palestre exec` distant (T11).
+/// Une machine à éprouver : la VM de ce dépôt (`InProcess`), ou un serveur `palestre exec` distant.
 pub trait Backend {
     /// `Ok(true)` si le chargeur accepte ces octets.
     fn accepts(&mut self, program: &[u8]) -> Result<bool, BackendError>;

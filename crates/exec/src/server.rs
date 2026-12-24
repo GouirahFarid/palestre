@@ -132,7 +132,7 @@ fn serve_one(mut stream: TcpStream, config: &ServerConfig) {
     eprintln!("palestre exec : {peer} : {end}");
 }
 
-/// Toute la vie d'une connexion binaire sur un flux unique : TCP, ou la mémoire des tests et du fuzzing (T14).
+/// Toute la vie d'une connexion binaire sur un flux unique : TCP, ou la mémoire des tests et du fuzzing (D-012).
 pub fn handle_connection<S: Read + Write>(stream: &mut S, config: &ServerConfig) -> ConnectionEnd {
     handle_channel(&mut BinaryChannel::new(stream, CLIENT_MAX_LEN), config)
 }
