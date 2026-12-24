@@ -158,7 +158,13 @@ Les limites :
 - la position d'un agent saute d'une case à l'autre : le déplacement n'est pas animé ;
 - le nom des directions (E.2) est écrit en dur dans `lib.rs`.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+les 11 tests de `crates/replay/tests/render.rs` et les 2 de `crates/palestre/tests/cli_replay.rs` passent. La page du
+match de la démonstration fait 162 491 octets ; écrite deux fois, elle est identique à l'octet près, et identique à
+celle de `scripts/demo.sh`. Elle se lit comme du XML bien formé : 102 images, aucune balise `script`, aucun attribut
+`on…`, aucune adresse `http`. Une capture prise dans Chrome 158 à l'ancre `#t41` a été regardée par l'assistant : le
+tour 41 seul, le plateau, les deux agents, les trois ressources et les deux fiches. **Les quatorze vérifications au
+clic n'ont pas été rejouées** : le script qui les faisait n'a pas été gardé, et Firefox n'a pas été relancé.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -210,3 +216,4 @@ en gardant `render` pour la page.
 
 - 2026-12-23 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.

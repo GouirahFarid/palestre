@@ -190,7 +190,11 @@ Ce que ces résultats ne montrent pas :
   milliers de cas, et rien ne dit combien ;
 - la réduction s'arrête à un minimum local : 16 octets pour `SAR`, avec une boucle dont elle n'a pas su se passer.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+les 11 tests de `crates/corpus/tests/fuzz.rs` et les 4 de `crates/palestre/tests/cli_fuzz.rs` passent.
+`palestre fuzz --server` contre notre propre serveur, graine 2026, 5000 cas : 12 117 exécutions, 435 refus de
+chargement, aucune divergence. 300 cas écrits par `--emit` (graine 7), rejoués par le `demo-exec.py` du sujet contre
+notre binaire : 300/300 en `tcp` et en `fifo`. Aucun serveur d'un autre groupe : la séance J4 n'a pas eu lieu (D-005).
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -243,3 +247,4 @@ c'est lui qu'on corrigerait d'abord, avant tout le reste.
 
 - 2026-12-22 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.
