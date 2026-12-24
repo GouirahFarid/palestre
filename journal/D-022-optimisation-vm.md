@@ -151,6 +151,9 @@ Le classement affiché est le même à l'octet près avant et après. Deux chose
   vérifiée ; son hypothèse est que la machine recopiée à chaque rappel pèse plus dans l'arène que dans le banc ;
 - les deux essais ensemble divisent le temps du tournoi par 2,2. Un tournoi d'agents qui ne font rien perd 3 %.
 
+**Ces temps « avant » n'ont pas été retrouvés le 24 décembre** : voir la remesure à la fin de cette section, qui
+corrige les deux points ci-dessus.
+
 **Ce que le pré-décodage coûte.** Huit octets par octet de code, vérifiés par un test : 524 280 octets pour le plus
 gros programme autorisé. Un `SUBMIT` de cette taille demande maintenant 0,6 ms au serveur au lieu d'une microseconde,
 et une connexion peut garder 16 sessions.
