@@ -79,23 +79,23 @@ fin:                                 JUMPDEST
     JUMPDEST
 ```
 
-Le compilateur produit un texte assembleur (T12), une instruction par ligne et la ligne source en commentaire
+Le compilateur produit un texte assembleur (D-009), une instruction par ligne et la ligne source en commentaire
 (`; agon:12`), puis l'assemble. La preuve finale : un récolteur écrit en `agon` bat l'agent inerte.
 
-Cette proposition s'écarte du plan sur un point, que l'assistant a corrigé avant d'écrire le code. Le plan évitait
+Cette proposition corrige la première version de l'assistant sur un point, avant tout code. Cette version évitait
 aussi le `DROP` après `act(…)` en position d'instruction, comme après `trace(…)`. Or `ACT` empile toujours son issue
 (B.3, `arg -- ok`), et cette valeur doit être jetée. L'erreur ne se serait jamais vue à l'exécution, puisqu'il n'y a
-qu'une action par tour. Un test la fixe donc sur le texte assembleur : avec la convention du plan, c'est le seul des
-tests qui échoue. Trois autres ajouts au plan sont dans la liste ci-dessus : la limite de 16 cadres, les adresses
+qu'une action par tour. Un test la fixe donc sur le texte assembleur : avec la première convention, c'est le seul des
+tests qui échoue. Trois autres ajouts à cette première version sont dans la liste ci-dessus : la limite de 16 cadres, les adresses
 `mem[…]` constantes, et la portée des variables limitée à leur bloc.
 
 L'assistant a ensuite écrit les vérifications (`crates/agon/src/check.rs`), la génération (`codegen.rs`), la
 sous-commande `palestre compile` et `agents/harvester.agon`. Le graphe d'appel se parcourt sans récursion, avec une
 pile explicite : la hauteur de l'arbre est bornée par D-015, mais pas le nombre de fonctions. Une erreur de syntaxe
-garde sa colonne dans le message (`ligne 2 : colonne 7 : …`) plutôt que de répéter la ligne, comme le prévoyait
-le plan (`ligne 2 : 2:7 : …`).
+garde sa colonne dans le message (`ligne 2 : colonne 7 : …`) plutôt que de répéter la ligne, comme il l'avait
+d'abord prévu (`ligne 2 : 2:7 : …`).
 
-Quatre sortes de tests le vérifient, en plus de ceux du plan. Chaque programme compilé par les tests passe aussi par
+Quatre sortes de tests le vérifient, en plus de ceux prévus au départ. Chaque programme compilé par les tests passe aussi par
 le vérificateur statique (D-014), qui doit le dire sûr. Deux propriétés comparent le calcul des constantes à celui de
 la machine, pour les dix-sept opérateurs binaires et les trois unaires : `const C = a op b;` doit tracer la même valeur
 que `a op b` calculé à l'exécution. Le récolteur compilé bat l'agent inerte, et il joue même exactement le même match
@@ -156,3 +156,5 @@ Un agent qui manquerait de gaz à cause de l'écart du tableau : on commencerait
 
 - 2026-11-24 — proposée.
 - 2026-11-24 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

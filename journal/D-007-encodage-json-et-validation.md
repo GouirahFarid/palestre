@@ -46,8 +46,8 @@ formée, même si sa session existe.
 - Lire `budget` en `i64`, et non en `u16`, pour qu'un budget de `-1` ou de `70000` donne `bad_budget` et non
   `bad_frame`.
 
-L'assistant a aussi écrit le code de la tâche T09 (`crates/exec`) pour faire passer les 17 tests du plan. Il y a
-ajouté un détail que le plan ne donnait pas : `write_frame` refuse une charge utile de plus de `u32::MAX` octets
+L'assistant a aussi écrit le code de `crates/exec` pour faire passer les 17 tests qu'il avait prévus. Il y a
+ajouté un détail qu'il n'avait pas proposé : `write_frame` refuse une charge utile de plus de `u32::MAX` octets
 (erreur `InvalidInput`), au lieu de tronquer sa longueur en silence.
 
 Ce que nous en avons vérifié : `cargo test -p exec` passe (17 tests : 7 sur les trames, 10 sur les messages). Nous
@@ -70,7 +70,7 @@ de la session. Une requête mal formée ferme la connexion, même si sa session 
 refus dont le client peut se remettre. Pour la même raison, `budget` est lu en `i64`, afin qu'un `-1` ou un `70000`
 donne `bad_budget` et non une erreur de JSON.
 
-Cet ordre sera appliqué par le serveur en T10 ; T09 ne fournit que les types et `valid_session_id`.
+Cet ordre sera appliqué par le serveur ; cette étape ne fournit que les types et `valid_session_id`.
 
 ## 5. Ce qui nous ferait changer d'avis
 
@@ -89,14 +89,19 @@ répond leur serveur, et on révise cette entrée si la majorité fait autrement
 - Leur client compare-t-il notre `RESULT` à l'octet près, ou seulement sa valeur ? Nous écrivons du JSON compact, avec
   les clés dans l'ordre de K.3.
 
-Réponses des autres groupes : *à remplir le jour de J4.*
+Réponses des autres groupes : aucune. La séance J4 n'a pas eu lieu, et nous n'avons eu accès au serveur ni au client
+d'aucun autre groupe : ces trois questions n'ont été posées à personne. Notre serveur n'a été éprouvé que par notre
+client et par le `demo-exec.py` du sujet.
 
 ## Historique
 
 - 2026-11-21 — proposée.
 - 2026-11-21 — adoptée.
-- 2026-11-21 — ajout des questions à confronter à J4 (T11).
+- 2026-11-21 — ajout des questions à confronter à J4.
 - 2026-12-22 — précisée par Farid GOUIRAH, sans changer la décision : le `proto` d'`OPEN` est lu en `i64`, pour la
   raison déjà donnée pour `budget`. Il était lu en `u32`, si bien qu'un `{"proto": -1}` donnait `bad_frame` (erreur de
   JSON) alors que K.8 réserve `bad_proto` à une « version de protocole non gérée ». Un `proto` qui n'est pas un entier
   (`"1"`, `1.5`, absent, ou au-delà de `i64`) reste un `bad_frame`. Trouvé en relisant le code, pas par un test.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.
+- 2026-12-24 — la séance J4 n'a pas eu lieu : les questions restent sans réponse d'un autre groupe.

@@ -30,7 +30,7 @@ L'option B. `LoadError` détaille la cause et `fault_name()` rend toujours `"Bad
 chargement (annexe K.3).
 
 L'assistant a aussi écrit le code du chargeur (`crates/pbc/src/program.rs`, commit `d94a247`) pour faire passer les
-dix tests de `crates/pbc/tests/load.rs`, eux aussi tirés de son plan. Il lit le fichier avec un curseur (`Reader`)
+dix tests de `crates/pbc/tests/load.rs`, eux aussi écrits par lui. Il lit le fichier avec un curseur (`Reader`)
 qui ne passe que par `get`, si bien qu'aucune lecture ne peut sortir du tampon, et il vérifie chaque borne de A.1
 avant de lire ou d'allouer ce qu'elle protège.
 
@@ -63,3 +63,5 @@ dynamique de code.
 
 - 2026-10-26 — proposée.
 - 2026-11-21 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

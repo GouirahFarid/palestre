@@ -54,7 +54,7 @@ La preuve est un test de propriété : sur du code tiré au hasard, toute faute 
 avoir été annoncée. Un piège est signalé : `CALL` ne continue pas à l'instruction suivante, c'est le `RETURN` qui y
 ramène. La prendre aussi comme successeur direct ferait apparaître de faux `StackUnderflow`.
 
-L'assistant a ensuite écrit le code, avec quatre écarts au plan. D'abord, `verify` dépend de `vm`, et pas seulement
+L'assistant a ensuite écrit le code, avec quatre écarts à sa proposition. D'abord, `verify` dépend de `vm`, et pas seulement
 de `pbc` : il lit `STACK_SIZE`, `CALL_DEPTH` et `ActKind::from_code` dans la machine, pour qu'une borne de B.1 ou une
 action de E.4 ne se change qu'à un seul endroit. Ensuite, `Fault` dérive `Ord`, dans l'ordre de B.5, pour trier les
 `Issue`.
@@ -63,7 +63,7 @@ Le troisième écart est le plus important. L'assistant a vérifié que le test 
 exprès le vérificateur de dix façons : `JZ` sans le chemin qui ne saute pas, `RETURN` qui ne mène nulle part ou un
 octet trop loin, `CALL` qui continue aussi à l'instruction suivante, `JMPX` sans `BadJump`, des marqueurs oubliés,
 le deuxième `ACT` non signalé ou l'action non retenue dans l'état, et les deux piles qui débordent un cran trop tard.
-Avec les octets tirés uniformément du plan, la propriété n'attrapait aucun des sept premiers : 83 % des octets ne
+Avec des octets tirés uniformément, comme prévu au départ, la propriété n'attrapait aucun des sept premiers : 83 % des octets ne
 sont pas des opcodes, et la plupart des tours s'arrêtaient sur le premier. Il a donc écrit un générateur de vrai code :
 des instructions aux opérandes petits, des marqueurs fréquents, un `PUSHI16 67` dont l'opérande porte `0x43`, et
 quelques valeurs empilées au départ. La propriété en attrape alors quatre. Les autres échappent pour une raison de
@@ -130,3 +130,5 @@ suivrait les valeurs des constantes jusqu'au `JMPX` ou au `CALLX` qui les utilis
 
 - 2026-11-23 — proposée.
 - 2026-11-23 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

@@ -36,7 +36,7 @@ qui localise une future règle de gaz v2. Un test vérifie que les 43 octets fon
 opérandes typés (`PushI16(i16)`, `Load(u8)`…), si bien qu'un opérande du mauvais type est irreprésentable.
 
 L'assistant a aussi écrit le code (`crates/pbc/src/fault.rs`, `op.rs` et `instr.rs`, commit `cbd4552`) pour faire
-passer les onze tests de `crates/pbc/tests/fault.rs` et `decode.rs`, eux aussi tirés de son plan. `decode` applique
+passer les onze tests de `crates/pbc/tests/fault.rs` et `decode.rs`, eux aussi écrits par lui. `decode` applique
 les étapes 1 à 3 de B.2 dans l'ordre, et ne lit les octets qu'à travers `get` : aucun décalage, même `usize::MAX`, ne
 peut le faire paniquer.
 
@@ -81,3 +81,5 @@ chargement plus lent.
 - 2026-10-26 — proposée.
 - 2026-11-21 — adoptée.
 - 2026-12-23 — révisée par Farid GOUIRAH : le décodage se fait au chargement, à chaque octet (D-022).
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.
