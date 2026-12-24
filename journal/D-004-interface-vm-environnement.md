@@ -36,8 +36,8 @@ toujours (arène, corpus, client) ; le serveur, lui, pilote `Step` directement. 
 sur `Step` : on l'autorise localement, avec un commentaire qui renvoie à cette entrée, plutôt que d'allouer une `Box`
 à chaque rappel.
 
-L'assistant a aussi écrit le code de la tâche T04 (`crates/vm`) et ses 18 tests. À ce stade, `Step` n'a qu'une
-variante, `Done` : les rappels arrivent avec la tâche T07.
+L'assistant a aussi écrit le code de `crates/vm` et ses 18 tests. À ce stade, `Step` n'a qu'une
+variante, `Done` : les rappels arrivent ensuite.
 
 Ce que nous en avons vérifié : `cargo test -p vm` passe (66 tests, dont les 13 de `crates/vm/tests/callbacks.rs`).
 Nous avons relu les jetons `SenseCall`, `ActCall` et `RandCall` et leur méthode `answer` dans
@@ -48,7 +48,7 @@ et elle est déplacée à chaque rappel : c'est une copie en mémoire, pas une a
 
 Nous retenons l'option B : la machine à reprises, avec le trait `Env` et `run_with` pour les environnements locaux.
 
-D'abord, il n'y a aucune E/S dans la boucle de la VM. Le serveur de l'annexe K (tâche T10) recevra un jeton, enverra
+D'abord, il n'y a aucune E/S dans la boucle de la VM. Le serveur de l'annexe K recevra un jeton, enverra
 la question au client, attendra sa réponse, puis relancera la machine avec `answer` : le JSON et le réseau restent en
 dehors de la VM.
 
@@ -83,3 +83,5 @@ même endroit que la réservation de la trace, qui existait déjà.
 - 2026-10-27 — proposée.
 - 2026-11-21 — adoptée.
 - 2026-12-23 — révisée par Farid GOUIRAH : l'état de la machine est alloué une fois par tour (D-022).
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

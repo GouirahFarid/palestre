@@ -118,7 +118,10 @@ Ce que l'assistant a lancé, et ses résultats : `cargo test --workspace` passe 
 maintenant les deux. Les tests du serveur binaire et la cible de fuzzing `connection` n'ont pas changé :
 `handle_connection` garde sa signature. Aucune campagne de fuzzing n'a été faite sur le canal texte.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+les 16 tests de `crates/exec/tests/text.rs`, les 2 de `crates/corpus/tests/text.rs` et les 6 de
+`crates/palestre/tests/cli_exec.rs` passent. Le `demo-exec.py` du sujet donne 65/65 sur le corpus public et 7/7 sur
+`interop/`, en `--mode tcp` comme en `--mode fifo`, avec de vrais tubes nommés.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -161,3 +164,4 @@ suivre que deux `match` : on reviendrait à l'option C.
 
 - 2026-12-22 — proposée.
 - 2026-12-24 — adoptée. Section 4 rédigée avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.

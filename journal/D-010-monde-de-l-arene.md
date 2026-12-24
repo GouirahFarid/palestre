@@ -43,7 +43,7 @@ par `1` et `0`, ce qui laisse penser que la spec compte à partir de 0.
 - Le générateur n'est **pas** remis en arrière quand un agent faute : il appartient à l'environnement, pas à l'agent
   ni au monde que E.2 restaure.
 
-L'assistant a aussi écrit le code de la tâche T13 (`crates/arena` et `palestre match`) et les deux agents de
+L'assistant a aussi écrit le code de `crates/arena` et de `palestre match` et les deux agents de
 démonstration, `agents/idler.asm` et `agents/harvester.asm`. Les 21 tests de la carte et des règles sont passés du
 premier coup. Le récolteur, lui, a d'abord perdu contre l'agent inerte : il tirait une nouvelle direction au hasard à
 chaque tour, tournait en rond près de son coin, et mourait au tour 84 sans avoir trouvé les ressources du centre. Il
@@ -86,3 +86,5 @@ organiser des tournois croisés : on adopterait le leur.
 - 2026-11-22 — proposée.
 - 2026-11-22 — adoptée. Jalon MVP atteint : `palestre match` oppose deux agents, et le
   récolteur bat l'agent inerte.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

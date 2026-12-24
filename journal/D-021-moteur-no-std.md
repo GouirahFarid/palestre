@@ -115,7 +115,12 @@ Ce que ces résultats ne montrent pas : que le moteur **tourne** sans `std`. Rie
 compilation dit que le code n'a besoin que de `core` et de `alloc` ; elle ne dit rien de la mémoire qu'il lui faut,
 et la deuxième limite ci-dessus (la trace réservée d'avance) n'a pas été mesurée.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+`cargo build -p pbc -p vm --target thumbv7m-none-eabi` réussit avec la chaîne stable et avec Rust 1.85. Une recherche
+de `std::` dans `crates/pbc/src` et `crates/vm/src` ne rend aucune ligne. `cargo tree -p vm --target
+thumbv7m-none-eabi` montre `vm`, `pbc` et `thiserror`, puis seulement des macros. Le contrôle a été refait sur une
+copie du dépôt : un `use std::time::Instant;` ajouté dans `crates/vm/src/env.rs` est refusé (« cannot find module or
+crate `std` »). Rien n'a été exécuté sur la cible.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -164,3 +169,4 @@ qu'elle apportait, comme `thiserror` pourrait l'être pour `LoadError`.
 
 - 2026-12-22 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.

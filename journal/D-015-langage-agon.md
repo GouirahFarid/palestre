@@ -82,7 +82,7 @@ nœud de l'arbre garde sa ligne, pour les erreurs de B4. Pour les tests, l'arbre
 `(+ 1 (* 2 3))`, `(let x e)`, `(= x e)`, `(mem= a e)`, `(if c (then …) (else …))`, `(while c (do …))`,
 `(fn nom (a b) …)`, `(const N e)`.
 
-L'assistant a ensuite écrit le lexer, l'arbre et le parseur, avec quatre ajouts au plan, chacun couvert par un test.
+L'assistant a ensuite écrit le lexer, l'arbre et le parseur, avec quatre ajouts à sa proposition, chacun couvert par un test.
 D'abord, une limite de 64 niveaux d'imbrication. L'affichage, la libération de l'arbre et bientôt la génération de
 code le parcourent récursivement : sans limite, un source comme `((((…` ferait déborder la pile, et le compilateur
 planterait au lieu de rendre une erreur. Les parenthèses, les blocs, les opérateurs unaires et chaque opérateur d'une
@@ -131,3 +131,5 @@ appel par niveau d'imbrication au lieu d'onze, ce qui permettrait une limite plu
 
 - 2026-11-23 — proposée.
 - 2026-11-24 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

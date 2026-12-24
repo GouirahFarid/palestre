@@ -111,7 +111,12 @@ défaut, le classement est `sweeper` (48 points), `hoarder` (40), `harvester` (3
 Ce que ces tests ne montrent pas : que le barème 2-1-0 et le départage choisis sont « justes ». Ce sont des
 conventions ; les tests vérifient qu'elles sont appliquées, et que ni le nom ni l'ordre d'inscription ne comptent.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+les 8 tests de `crates/arena/tests/tournament.rs` et les 3 de `crates/palestre/tests/cli_tournament.rs` passent. Le
+tournoi des quatre agents sur 5 graines (60 matches), lancé deux fois avec `--details`, écrit deux sorties identiques
+à l'octet près, et le classement est celui annoncé plus haut : `sweeper` 48 points, `hoarder` 40, `harvester` 32,
+`idler` 0. Une ligne prise dans `--details` (graine 3, `harvester` contre `hoarder` : `hoarder` gagne, porté 0 à 6) a
+été rejouée seule avec `palestre match --seed 3` : même vainqueur, même charge.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -163,3 +168,4 @@ tête de `crates/arena/src/tournament.rs`.
 
 - 2026-12-22 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.

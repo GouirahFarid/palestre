@@ -39,8 +39,8 @@ avec un numéro de ligne.
 Le parseur est une descente récursive sur un curseur de caractères qui compte les lignes. Les tables gardent l'ordre
 du fichier (`Vec<(String, Value)>`), ce qui suffit à des cas de quelques lignes.
 
-L'assistant a aussi écrit le code de la tâche T08 (`crates/corpus`) pour faire passer les 18 tests du plan, et il y a
-ajouté une règle que le plan ne donnait pas : une clé inconnue dans `case.toml`, ou un champ inconnu dans
+L'assistant a aussi écrit le code de `crates/corpus` pour faire passer les 18 tests qu'il avait prévus, et il y a
+ajouté une règle qu'il n'avait pas proposée : une clé inconnue dans `case.toml`, ou un champ inconnu dans
 `expected.json`, est refusé au lieu d'être ignoré. La VM a passé les 65 cas publics au premier essai, sans correction.
 
 Ce que nous en avons vérifié : `cargo test -p corpus` passe (18 tests), dont `the_public_corpus_passes_in_process`, 65
@@ -53,7 +53,7 @@ montre qu'un flottant, une table `[x]` ou une chaîne non terminée sont refusé
 
 Nous retenons l'option B : notre propre lecteur, limité au sous-ensemble du corpus.
 
-La bibliothèque `toml` n'est pas dans la liste autorisée, et attendre l'accord de l'enseignant aurait bloqué T08 sans
+La bibliothèque `toml` n'est pas dans la liste autorisée, et attendre l'accord de l'enseignant aurait bloqué le corpus sans
 savoir pour combien de temps. Convertir les cas en JSON ne règle rien non plus : les cas cachés arriveront en TOML le
 jour de la soutenance, et les convertir à la main ce jour-là serait trop risqué.
 
@@ -72,3 +72,5 @@ qu'on le saura par un message clair qui donne la ligne, pas par un résultat fau
 
 - 2026-11-21 — proposée.
 - 2026-11-21 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

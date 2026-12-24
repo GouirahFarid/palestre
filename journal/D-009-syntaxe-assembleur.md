@@ -60,8 +60,8 @@ du code) sort en `.byte 0x..`. L'aller-retour `assemble(disassemble(p)) == p` ti
 pour du code qui ne s'exécuterait pas.
 
 L'assistant a aussi écrit le code (`crates/asm`) pour faire passer les onze tests de
-`crates/asm/tests/assemble.rs` et `disassemble.rs`, eux aussi tirés de son plan. Quatre choix de détail y sont faits
-sans que le plan les impose :
+`crates/asm/tests/assemble.rs` et `disassemble.rs`, eux aussi écrits par lui. Quatre choix de détail y sont faits
+sans figurer dans sa proposition :
 
 - une étiquette est résolue quel que soit le type d'opérande, puis la valeur obtenue est vérifiée dans la plage du
   type, exactement comme un nombre écrit à la main ;
@@ -71,7 +71,7 @@ sans que le plan les impose :
 - `.const` et `.byte` acceptent plusieurs valeurs sur une ligne, et les directives sont insensibles à la casse,
   comme les mnémoniques.
 
-Les sous-commandes `palestre asm`, `disasm` et `run` du plan attendaient le binaire `palestre` (T10, T11).
+Les sous-commandes `palestre asm`, `disasm` et `run` attendaient le binaire `palestre` (D-008).
 L'assistant les a écrites ensuite. `palestre run` répond aux rappels avec `--sense`, `--act` et `--rand`, et affiche
 `{"calls": […], "result": {…}}`, la forme exacte d'une exécution de `expected.json`.
 
@@ -107,3 +107,5 @@ silencieuse, quand une étiquette visée par un saut n'est pas suivie d'un `JUMP
 
 - 2026-10-27 — proposée.
 - 2026-11-22 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

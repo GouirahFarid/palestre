@@ -1,4 +1,4 @@
-//! La génération de code (D-016) : l'arbre vérifié devient un texte assembleur (T12), une instruction par ligne,
+//! La génération de code (D-016) : l'arbre vérifié devient un texte assembleur (D-009), une instruction par ligne,
 //! avec la ligne source en commentaire (`; agon:12`).
 //!
 //! Les variables vivent en mémoire, à adresses fixes (`LOAD k`, `STORE k`), et les expressions sur la pile : chaque

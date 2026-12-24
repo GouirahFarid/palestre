@@ -156,7 +156,13 @@ Ce que ces tests ne prouvent pas : l'équivalence pour tout programme. Un test d
 programmes essayés ne diffère ; les limites listées plus haut sont des cas où les deux compilations diffèrent pour de
 bon, et que le test évite.
 
-Ce que nous en avons vérifié : *à rédiger.*
+Ce que nous en avons vérifié, le 24 décembre sur `master` (`5caadb7`), en relançant les commandes avec l'assistant :
+les 13 tests de `crates/agon/tests/optimize.rs` et les 4 de `crates/palestre/tests/cli_compile.rs` passent.
+`agents/harvester.agon` donne 270 octets, 206 avec `--optimize`. Dans la situation « ramasser »
+(`palestre run … --sense 2=100 --sense 3=0 --sense 4=3`), les deux programmes posent les trois mêmes rappels dans le
+même ordre et tentent la même action, pour 57 de gaz sans l'option et 35 avec ; le récolteur écrit à la main en
+consomme 34. Le programme optimisé passe `palestre verify`. Un tournoi entre `harvester`, sa version optimisée et
+l'agent inerte, sur 5 graines, donne le même bilan aux deux récolteurs, qui partagent le rang 1.
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
@@ -208,3 +214,4 @@ sous-expressions communes) : même réponse, l'option D, avec une passe testée 
 
 - 2026-12-22 — proposée.
 - 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
+- 2026-12-24 — vérifications relancées sur `master` et consignées en fin de section 3.

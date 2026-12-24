@@ -40,11 +40,11 @@ Un tour exécute donc au plus `budget` instructions qui coûtent, plus le `HALT`
 
 Une propriété demande une précaution : « un budget plus grand ne change pas une exécution qui n'a pas manqué de
 gaz » est fausse pour un programme qui exécute `GAS`, puisque `GAS` lit le gaz restant (B.7). Le test écarte donc les
-programmes qui contiennent l'octet de `GAS` (`0x71`). C'est un faux positif écarté en connaissance de cause. Le plan
+programmes qui contiennent l'octet de `GAS` (`0x71`). C'est un faux positif écarté en connaissance de cause. La première version
 les rejetait avec `prop_assume!`, mais un programme au hasard sur cinq environ contient cet octet, et à 5000 cas
 proptest abandonnait (« Too many global rejects ») : la stratégie les filtre maintenant elle-même.
 
-L'assistant a écrit les tests et les cibles de fuzzing du plan, puis a vérifié qu'un test de la VM pouvait échouer.
+L'assistant a écrit les tests et les cibles de fuzzing, puis a vérifié qu'un test de la VM pouvait échouer.
 Il a glissé un bug exprès dans `TRACE` (la valeur change quand le budget dépasse 1000) : la propriété sur le budget
 passait quand même. Les programmes faits d'octets au hasard fautent presque tous dès leurs premiers octets, sur un
 opcode inconnu (43 opcodes sur 256 valeurs) ou une pile vide, et n'atteignent presque jamais un `TRACE`. Les
@@ -74,7 +74,7 @@ La terminaison, elle, n'est pas seulement testée : elle se démontre par le gaz
 confirment sur des millions de programmes, mais c'est l'argument qui la garantit.
 
 Enfin, l'essai du bug glissé nous a appris qu'un test peut passer sans rien prouver. Nous gardons donc le générateur
-plus fort, et non les octets bruts du plan.
+plus fort, et non les octets bruts prévus au départ.
 
 ## 5. Ce qui nous ferait changer d'avis
 
@@ -93,3 +93,5 @@ stratégies.
   - `connection` : 70 486 228 exécutions (39 137 par seconde), 1 771 arêtes, encore en hausse à la fin : c'est la
     campagne à prolonger en premier.
 - 2026-11-22 — adoptée.
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.

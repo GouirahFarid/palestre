@@ -213,7 +213,7 @@ fn run_with_drives_every_callback_in_order() {
 
 #[test]
 fn every_opcode_is_implemented() {
-    // Garantit qu'aucun bras « pas encore implémenté » ne subsiste depuis T04.
+    // Garantit qu'aucun bras « pas encore implémenté » ne subsiste.
     for op in Op::ALL {
         let mut code = Vec::new();
         for _ in 0..3 {

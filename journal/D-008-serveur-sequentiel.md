@@ -37,8 +37,8 @@ débloque le serveur, au risque de couper un client légitime mais lent.
 - Aucun état partagé entre deux connexions : chacune a ses propres sessions. C'est ce qui rendra le bonus B1 (serveur
   concurrent) presque gratuit.
 
-L'assistant a aussi écrit le code de la tâche T10 (`crates/exec/src/server.rs` et le binaire `crates/palestre`)
-pour faire passer les 25 tests du plan. Il y a ajouté deux règles que le plan ne donnait pas :
+L'assistant a aussi écrit le code du serveur (`crates/exec/src/server.rs` et le binaire `crates/palestre`)
+pour faire passer les 25 tests qu'il avait prévus. Il y a ajouté deux règles qu'il n'avait pas proposées :
 
 - le même délai vaut pour l'écriture (`set_write_timeout`) : un client qui ne lit plus un gros `RESULT` bloquerait
   lui aussi le serveur ;
@@ -47,7 +47,7 @@ pour faire passer les 25 tests du plan. Il y a ajouté deux règles que le plan 
   le contenu d'abord, l'état ensuite.
 
 Ce que nous en avons vérifié : `cargo test -p exec -p palestre` passe (24 tests du serveur, 1 test de la commande,
-plus les 17 de T09). Nous avons lancé le serveur à la main :
+plus les 17 de D-007). Nous avons lancé le serveur à la main :
 
     cargo run -p palestre -- exec --listen 127.0.0.1:9000
 
@@ -94,3 +94,5 @@ machine d'états, qui est la même pour les deux formes.
 - 2026-11-21 — proposée.
 - 2026-11-21 — adoptée.
 - 2026-12-22 — révisée par Farid GOUIRAH : le délai de lecture ne vaut que pour la forme TCP (D-017).
+- 2026-12-24 — reformulée, sans changer la décision : les numéros de tâche et les renvois au plan de départ de
+  l'assistant sont remplacés par le nom des crates et des entrées.
