@@ -3,8 +3,8 @@
 - **Identifiant :** D-023
 - **Date :** 2026-12-23
 - **Auteurs :** Chaimae Faris
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `7333a95` (proposition), `2e1d0fc` (crate `replay`), `07494bf` (`palestre replay`), `30d9d00` (documentation)
 
 ## 1. Contexte
 
@@ -162,12 +162,51 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option D : une page HTML statique, le plateau en SVG, l'animation en CSS, sans script. Elle est
+écrite par une crate à part, `replay`, dont la seule fonction publique est pure : `render(&MatchLog, &Options)`.
+
+Le sujet borne le choix par deux phrases, et l'option D est la seule qui les respecte toutes les deux sans rien
+demander : aucune dépendance à faire valider (l'option A en demande deux), et pas une ligne de JavaScript (l'option B
+en a besoin pour charger le module). Elle garde ce qui manque au film dans le terminal (C) : revenir en arrière et
+s'arrêter sur un tour. Et le résultat est un seul fichier, qui s'ouvre le jour de la soutenance sans notre binaire.
+
+« Sans recalculer les règles » n'est pas une promesse, c'est un test : `an_impossible_log_is_shown_as_written`
+affiche tel quel un journal qu'aucune partie ne peut produire. La crate n'appelle ni `arena::play` ni la machine, et
+la position d'un agent vient de l'état écrit après le tour, jamais de son action.
+
+### Les tests qui prouvent le bonus
+
+Les 11 tests de `crates/replay/tests/render.rs` et les 2 de `crates/palestre/tests/cli_replay.rs` lisent la page comme
+du texte. Sept erreurs glissées exprès font chacune échouer au moins un test.
+
+**Ils ne prouvent pas que la page marche dans un navigateur**, et c'est la limite la plus sérieuse de ce bonus : la
+feuille de style n'est couverte par aucun test du dépôt. Les quatorze vérifications au clic ont été faites une fois,
+dans Chrome et Firefox, par un script JavaScript que le sujet nous interdit de garder. Un changement de `style.css`
+se vérifie donc à la main, en ouvrant `target/demo/rejeu.html`.
+
+Nous en acceptons les autres limites :
+
+- il faut un navigateur de 2023 ou plus récent (`:has()`), et Safari n'a pas été essayé ;
+- pas de clavier, pas de réglage de vitesse dans la page, et « lecture depuis le début » repart toujours du départ ;
+- la page pèse une image par tour : environ 1,6 Ko par tour, 780 Ko pour 500 tours ;
+- le nom des quatre directions (E.2) est écrit en dur : c'est la seule chose que la page sait des règles.
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+Un match assez long pour que la page gêne le navigateur : à 1,6 Ko par tour, 10 000 tours font 16 Mo. On écrirait
+une image tous les N tours, ou plusieurs pages.
+
+Un navigateur de jury sans `:has()` : le pas à pas ne s'arrêterait plus sur l'image visée. On ajouterait une page par
+tour, liées entre elles, qui n'en a pas besoin.
+
+Un défaut de style passé inaperçu parce que la CI ne regarde pas la page : ce serait le signe qu'une vérification à la
+main ne suffit pas, et il faudrait demander à l'enseignant un moyen de piloter un navigateur qui ne soit pas du
+JavaScript.
+
+`ratatui` validée par l'enseignant, ou un vrai besoin de clavier et de vitesse réglable : on reprendrait l'option A,
+en gardant `render` pour la page.
 
 ## Historique
 
 - 2026-12-23 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.

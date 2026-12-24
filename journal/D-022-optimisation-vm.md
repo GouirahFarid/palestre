@@ -3,8 +3,8 @@
 - **Identifiant :** D-022
 - **Date :** 2026-12-23
 - **Auteurs :** Chaimae Faris, Farid GOUIRAH
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `e6594d0` (proposition), `116c6c6` et `55c4012` (banc `criterion`), `68d6bd9` (pré-décodage et pointeur), `9526391` (mesures et documentation)
 
 ## 1. Contexte
 
@@ -185,12 +185,61 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous gardons les essais 2 et 4, ensemble : le programme décodé une fois au chargement, à chaque octet (option C), et
+l'état de la machine derrière un pointeur, alloué une fois par tour. Les essais 1 et 3 sont retirés.
+
+**La mesure qui décide est celle du tournoi, pas celle du banc.** Sur 6000 matches entre quatre agents, on passe de
+1858 à 863 ms, et le classement est le même à l'octet près. C'est aussi le tournoi qui montre que les deux essais vont
+ensemble : le pré-décodage seul le ralentit de 22 %, alors que le banc lui donnait 31 % de gain. Sans cette mesure,
+nous aurions gardé l'essai 2 seul sur la foi du banc.
+
+**L'essai 4 est gardé contre la règle écrite en section 3, et nous l'assumons.** La règle disait : aucune charge
+ralentie de plus de 2 %. Le tour de l'agent inerte perd 30 à 60 ns. Nous le gardons pour trois raisons : la règle a été
+écrite avant de mesurer le bruit, et ce tour varie de 13 à 21 % d'une mesure à l'autre ; ce qui ralentit est un tour
+qui ne fait rien, et un tournoi d'agents inertes n'y perd que 3 % ; un tournoi d'agents réels va 2,2 fois plus vite.
+La règle était mal posée : nous aurions dû juger sur une charge réelle dès le départ.
+
+L'allocation de l'essai 4 a lieu dans `Machine::new`, avant la première instruction, comme la réservation de la
+trace : README §3 (« aucune allocation dans la boucle d'exécution d'un tour ») est respecté. L'essai 3, lui, alloue
+pendant un `TRACE` : il est retiré malgré son gain.
+
+A.3 est tenu par construction : la table a une entrée par octet, et non par instruction. D-003 et D-004 sont révisées.
+
+### Les tests qui prouvent le bonus
+
+Trois tests de `crates/pbc/tests/` comparent la table à `decode` à chaque octet, sur des programmes tirés au hasard,
+et à la main pour un saut au milieu d'un opérande. Le corpus et `interop/` passent dans les deux formes. Et le fuzzer
+de D-020 a confronté la nouvelle machine à l'ancienne sur 60 000 cas, sans divergence. Les mesures se refont avec
+`cargo bench -p vm` (`crates/vm/benches/turn.rs`).
+
+Nous en acceptons le prix et les limites :
+
+- charger un programme coûte de 82 à 595 fois plus cher : 0,6 ms pour le plus gros `SUBMIT`, au lieu d'une
+  microseconde ;
+- 8 octets de table par octet de code, soit 524 280 octets au plus par programme, et une connexion garde 16 sessions ;
+- un tour qui ne pose aucun rappel est plus lent qu'avant ;
+- **le *threaded dispatch* (option B), que le sujet cite, n'a pas été essayé** : nous n'avons aucun chiffre pour lui,
+  ni positif ni négatif. Les super-instructions (D) non plus ;
+- sans profil (`perf` est désactivé sur la machine), nos explications sont des hypothèses. Nous savons ce qui a
+  changé et de combien, pas pourquoi le pré-décodage seul ralentit le tournoi.
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+Une divergence entre l'ancienne et la nouvelle machine, trouvée par le fuzzer ou par un cas caché : les deux essais
+sont retirés le jour même, et on ne les remet qu'avec le cas dans le corpus.
+
+Une charge réelle faite de tours très courts et sans rappel, qui perdrait plus que les 3 % du tournoi d'agents
+inertes : on retirerait le pointeur, ou on ne l'utiliserait qu'à partir du premier rappel.
+
+Un serveur qui reçoit beaucoup de gros `SUBMIT` : 0,6 ms et 512 Ko par programme deviendraient un moyen de le
+ralentir. On décoderait à la demande, ou on bornerait la taille totale des sessions d'une connexion.
+
+Une mesure du *threaded dispatch* : un gain net sur le tournoi nous ferait l'ajouter, et une perte serait enfin un
+chiffre à écrire ici.
+
+Un profil qui contredit nos hypothèses, le jour où `perf` est disponible.
 
 ## Historique
 
 - 2026-12-23 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.

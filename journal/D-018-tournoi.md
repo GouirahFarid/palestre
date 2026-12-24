@@ -3,8 +3,8 @@
 - **Identifiant :** D-018
 - **Date :** 2026-12-22
 - **Auteurs :** Chaimae Faris
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `624c2eb` (proposition), `8ff8cc1` (tournoi dans `arena`), `75c87e5` (`hoarder` et `sweeper`), `60eaadc` (`palestre tournament`), `2595d4e` (documentation)
 
 ## 1. Contexte
 
@@ -115,12 +115,51 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option B, en séquentiel : chaque paire d'agents se rencontre des deux côtés, sur chaque carte et
+chaque graine. Les points sont 2, 1 et 0 ; le départage suit E.5 (points, puis `carried`, puis `energy`) ; deux agents
+à égalité complète partagent leur rang.
+
+Les trois choses qui faussent un match isolé (section 1) sont traitées une par une : le côté, parce que chaque paire
+joue `(i, j)` puis `(j, i)` ; la graine et la carte, parce qu'on en joue plusieurs. Il n'y a aucun tirage, donc
+personne à favoriser, et un match nul ne demande aucune règle de plus.
+
+Le tournoi n'ajoute aucune règle du jeu : un match du tournoi est exactement `arena::play`. C'est ce qui le rend
+défendable : `a_tournament_match_is_exactly_a_match_of_the_arena` rejoue chaque match seul et compare, et une ligne de
+`--details` se rejoue à la main avec `palestre match --seed`.
+
+Les autres options : un script (A) ferait dépendre le classement du texte affiché par une autre commande, et rien n'en
+serait testable par `cargo test`. L'élimination directe (C) demande de décider qui rencontre qui, et un seul mauvais
+match élimine. Les threads (D) ne répondent à aucun besoin mesuré : 600 matches prennent 0,2 s.
+
+### Les tests qui prouvent le bonus
+
+Les huit tests de `crates/arena/tests/tournament.rs` (même entrée, même tournoi ; chaque paire des deux côtés ; chaque
+match égal à `arena::play` ; les totaux ; ordre d'inscription sans effet ; programmes identiques, même bilan et même
+rang ; un tournoi d'agents inertes, que des nuls ; moins de deux inscrits) et les trois de
+`crates/palestre/tests/cli_tournament.rs`.
+
+Nous en acceptons les limites :
+
+- le coût est quadratique en nombre d'agents ;
+- le barème 2-1-0 et le départage sont des conventions : les tests vérifient qu'elles sont appliquées, pas qu'elles
+  sont justes ;
+- quatre agents seulement, dont deux écrits pour l'occasion : le classement dit peu de chose sur ce qu'est une bonne
+  stratégie ;
+- l'agent inerte peut gagner sur une petite carte. C'est une conséquence de E.5 (un mort lâche ce qu'il porte), pas
+  un défaut du tournoi, et c'est le tournoi qui nous l'a appris.
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+Un tournoi qui devient lent, avec beaucoup d'agents ou de graines : on passerait aux threads de l'option D, en
+remettant les résultats dans l'ordre, avec un test qui compare le tableau à celui de la version séquentielle.
+
+Un classement qui change quand on change de graines (les graines 0 à 4, puis 5 à 9) : le nombre de graines par défaut
+serait trop petit pour conclure, et il faudrait afficher l'écart entre les séries plutôt qu'un seul tableau.
+
+Un barème imposé par le sujet ou convenu avec les autres groupes : on s'alignerait. Le barème tient en deux constantes, `WIN` et `DRAW`, en
+tête de `crates/arena/src/tournament.rs`.
 
 ## Historique
 
 - 2026-12-22 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.

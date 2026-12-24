@@ -3,8 +3,8 @@
 - **Identifiant :** D-019
 - **Date :** 2026-12-22
 - **Auteurs :** Farid GOUIRAH
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `f8e79f3` (proposition), `b22dcbb` (les quatre optimisations), `0298912` (test différentiel), `d26ee53` (`compile --optimize`), `97c5784` (mesures et documentation)
 
 ## 1. Contexte
 
@@ -160,12 +160,51 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option C : quatre optimisations décidées pendant la génération, sur l'arbre, et activées par une
+option. `agon::compile` ne change pas ; `agon::compile_optimized` et `palestre compile --optimize` les activent.
+
+Le point de départ était trois coûts mesurés par D-016, pas une liste prise dans un manuel. L'option C les atteint
+tous les trois sans réécrire le compilateur. La passe sur le texte assembleur (B) n'atteint que le deuxième : un appel
+de fonction ne se voit plus à ce niveau. La représentation intermédiaire (D) est une réécriture pour quatre décisions
+locales.
+
+Le résultat se lit dans le tableau de la section 3 : l'écart avec le récolteur écrit à la main passe de 39–72 % à
+2–10 % de gaz, et le programme de 270 à 206 octets.
+
+L'optimisation reste une option, et non le comportement par défaut, pour deux raisons. La version non optimisée est la
+référence du test différentiel : il faut qu'elle existe et qu'elle ne bouge pas. Et les deux compilations ne laissent
+pas la même mémoire dans les cellules `128..=255` : un `RESULT` de l'annexe K les montre.
+
+### Les tests qui prouvent le bonus
+
+Les 13 tests de `crates/agon/tests/optimize.rs` : chaque programme est compilé deux fois et exécuté deux fois, et on
+compare les rappels dans l'ordre, la trace, l'action, la faute et les cellules `0..=127`, avec un gaz qui ne monte
+jamais. Le test aléatoire a comparé 3002 exécutions sans écart, et `whole_matches_are_the_same_turn_for_turn` rejoue
+des matches entiers. Ce qui nous fait croire au test lui-même : les quatre optimisations faussées exprès sont toutes
+attrapées par le test aléatoire.
+
+Nous en acceptons les limites :
+
+- l'élimination de code mort, que le sujet cite, n'est pas faite : seules les fonctions recopiées ne sont plus émises ;
+- un test différentiel ne prouve pas l'équivalence pour tout programme, seulement pour ceux qui ont été essayés ;
+- quatre cas sont écartés de la comparaison parce que les deux compilations y diffèrent pour de bon : les cellules
+  `128..=255`, un programme qui appelle `gas()`, une référence qui finit en `OutOfGas` ou `StackOverflow`, et une
+  adresse calculée qui atteint les cellules du compilateur ;
+- il reste jusqu'à 10 % d'écart avec l'assembleur écrit à la main : les variables locales vivent en mémoire (D-016).
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+Un programme dont les deux compilations diffèrent sur quelque chose d'observable, hors des quatre cas écartés :
+l'optimisation fautive est retirée ou corrigée, et le programme entre dans `optimize.rs` comme cas fixe.
+
+Un agent qui manque de gaz à cause des 10 % restants : il faudrait garder les variables locales sur la pile, donc
+suivre la hauteur de pile dans le générateur. C'est le moment où la représentation intermédiaire (option D) se
+justifierait.
+
+Une cinquième ou une sixième optimisation qui n'est plus une décision locale (code mort après un `return`,
+sous-expressions communes) : même réponse, l'option D, avec une passe testée seule.
 
 ## Historique
 
 - 2026-12-22 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
