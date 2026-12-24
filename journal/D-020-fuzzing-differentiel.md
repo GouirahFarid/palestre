@@ -3,8 +3,8 @@
 - **Identifiant :** D-020
 - **Date :** 2026-12-22
 - **Auteurs :** Chaimae Faris
-- **Statut :** proposée
-- **Commits concernés :** *à compléter*
+- **Statut :** adoptée
+- **Commits concernés :** `216bc79` (proposition), `8535e7c` (générateur et réduction), `2e772d1` (machines faussées), `7593d9e` (`palestre fuzz`), `3baf821` (documentation)
 
 ## 1. Contexte
 
@@ -194,12 +194,52 @@ Ce que nous en avons vérifié : *à rédiger.*
 
 ## 4. Ce que nous avons décidé, et pourquoi
 
-*À rédiger.*
+Nous retenons l'option C : une commande `palestre fuzz`, un générateur tiré d'une graine, notre machine comme oracle,
+et des divergences écrites au format du corpus.
+
+Ce qui a décidé, c'est la contrainte de la section 1 : nous n'avons accès au serveur d'aucun autre groupe. Avec
+l'option C, ce que l'outil produit est un dossier `case.toml` / `program.pbc` / `expected.json`, qu'un autre groupe
+rejoue chez lui avec le `demo-exec.py` du sujet, sans une ligne de notre code. `--emit` sert exactement à cela.
+
+Les autres options : `cargo-fuzz` (A) guide par la couverture de notre code, pas du leur, demande la chaîne nightly,
+et rend une suite d'octets que personne d'autre ne sait rejouer. La propriété `proptest` (B) est un test et non un
+outil : elle échoue quand le serveur n'est pas là. Les cas écrits à la main (D) existent déjà dans `interop/` et ne
+trouvent que ce qu'on cherche.
+
+Deux choix que nous tenons à pouvoir expliquer. Le cas numéro `i` de la graine `s` ne dépend que de `(s, i)` : on
+retrouve une divergence seule, sur toute machine. Et l'oracle est notre machine, pas la vérité : une divergence dit
+que deux machines diffèrent, pas laquelle a tort. Elle se règle en relisant la clause avec l'autre groupe (D-005).
+
+### Les tests qui prouvent le bonus
+
+Faute d'autre groupe, la preuve porte sur l'outil : trouve-t-il une machine fausse ? Dans
+`crates/corpus/tests/fuzz.rs` (11 tests), chacun des 43 opcodes lu comme un autre est trouvé, ainsi que six machines
+faussées en un point (mémoire, action, gaz, rappel, et deux chargeurs). Les quatre tests de `crates/palestre/tests/cli_fuzz.rs`
+couvrent `--emit` et `--server`. Hors du dépôt, trois copies faussées de notre serveur ont été trouvées, et les cas
+réduits font 7 à 16 octets.
+
+Nous en acceptons les limites, et la première pèse lourd :
+
+- **aucun serveur d'un autre groupe n'a été confronté.** Le bonus n'est pas démontré jusqu'au bout, et nous le dirons
+  tel quel à la soutenance. Les machines fausses sont toutes de la même main que le générateur ;
+- une erreur commune aux deux machines reste invisible ;
+- sans guidage par couverture, rien ne garantit qu'une valeur précise soit essayée : `MOD` au signe faux n'est trouvé
+  qu'au cas 672 ;
+- la réduction s'arrête à un minimum local.
 
 ## 5. Ce qui nous ferait changer d'avis
 
-*À rédiger.*
+La première confrontation à un vrai serveur. Si elle ne trouve rien sur des milliers de cas alors que les cas écrits à
+la main de `interop/` divergent, c'est que le générateur passe à côté de ce qui compte : on y ajouterait ces formes de
+programmes.
+
+Une divergence réelle que le fuzzer aurait dû trouver et qui demandait deux valeurs précises : on passerait au guidage
+par couverture de l'option A pour cette partie, ou à des valeurs visées, opcode par opcode.
+
+Un groupe qui ne parvient pas à rejouer nos cas avec `demo-exec.py` : le format écrit par `--emit` serait en cause, et
+c'est lui qu'on corrigerait d'abord, avant tout le reste.
 
 ## Historique
 
 - 2026-12-22 — proposée.
+- 2026-12-24 — adoptée. Sections 4 et 5 rédigées avec l'assistant, à partir de ce que la section 3 a mesuré.
